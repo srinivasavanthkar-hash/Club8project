@@ -98,7 +98,12 @@ def get_engine() -> AsyncEngine:
     if _engine is None:
         s = get_settings()
         _engine = create_async_engine(
-            s.database_url.get_secret_value(), pool_pre_ping=True, pool_size=10, max_overflow=20
+            s.database_url.get_secret_value(),
+            pool_pre_ping=True,
+            pool_size=10,
+            max_overflow=20,
+            # database errors and SQL logs never carry the bound values (names, phone numbers, IDs)
+            hide_parameters=True,
         )
         _sessionmaker = async_sessionmaker(_engine, expire_on_commit=False, autoflush=True)
     return _engine
@@ -132,7 +137,7 @@ _job_sessionmaker: ContextVar[async_sessionmaker[AsyncSession] | None] = Context
 @asynccontextmanager
 async def job_engine() -> AsyncIterator[AsyncEngine]:
     """An engine for one background job, on the same database as the app engine; disposed when the job ends."""
-    engine = create_async_engine(get_engine().url, poolclass=NullPool)
+    engine = create_async_engine(get_engine().url, poolclass=NullPool, hide_parameters=True)
     token = _job_sessionmaker.set(async_sessionmaker(engine, expire_on_commit=False, autoflush=True))
     try:
         yield engine

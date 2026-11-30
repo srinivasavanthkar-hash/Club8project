@@ -3,7 +3,7 @@
  * Opt-in: BRAND_AUDIT_DIR=after npx playwright test brand-audit --project=desktop. Fictitious demo data only.
  */
 import { expect, test } from "./support/clock";
-import { signIn } from "./support/stack";
+import { apiSearch, signIn } from "./support/stack";
 import path from "node:path";
 
 const DIR = process.env.BRAND_AUDIT_DIR;
@@ -29,8 +29,8 @@ test("capture brand screens", async ({ page }) => {
   await signIn(page, "demo.admin"); // completes the 2FA step (demo authenticator key)
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   await shoot("dashboard");
-  const members = await (await page.request.get("/api/v1/members?q=MSMC8-9001")).json();
-  await page.goto(`/members/${members.items[0].id}?tab=profile`);
+  const members = await apiSearch<{ items: { id: string }[] }>(page, "/members/search", { q: "MSMC8-9001" });
+  await page.goto(`/members/${members.items[0]!.id}?tab=profile`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await shoot("member-record");
 });

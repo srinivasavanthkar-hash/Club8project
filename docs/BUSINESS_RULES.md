@@ -25,7 +25,6 @@ settings). The defaults below are seed values only.
 | `member.min_applicant_age` | 18 | Minimum applicant age |
 | `documents.max_upload_mb` | 15 | Upload size limit |
 | `documents.allowed_types` | PDF, JPEG, PNG | Allowed content types (checked by magic bytes) |
-| `kyc.aadhaar_full_storage` | `false` | Store the full Aadhaar number (off until legal basis is confirmed) |
 | `password.min_length` | 12 | Minimum password length (no composition rules) |
 | `password.max_length` | 128 | Maximum password length |
 | `password.history_count` | 5 | Previous passwords that cannot be reused (besides the current one) |
@@ -42,7 +41,7 @@ settings). The defaults below are seed values only.
 | Total = price + admin fees; balance = total − down payment (DB check constraints) | `members/domain.price_summary` | — | `test_tenure_and_price` |
 | EMI fields required when balance > 0 and mode = EMI; mode NONE only when balance is NIL | `balance_mode_check` | — | `test_balance_mode` |
 | Last year of use = first + tenure − 1, override with reason | `last_year_of_use` | — | `test_member_validation_rules` |
-| Applicants 18+, ≥1 KYC each; PAN format; Aadhaar Verhoeff + masked; others encrypted | `members/service.py` | `member.*`, `kyc.*` | `test_aadhaar_stored_masked_only`, `test_kyc_masked_and_reveal_logged` |
+| Applicants 18+, ≥1 KYC each; PAN format; Aadhaar Verhoeff + **masked only** (no ciphertext, no hash; database CHECK; no setting, D-PRIV-1); others encrypted | `members/service.py` | `member.*` | `test_aadhaar_stored_masked_only`, `test_aadhaar_privacy.py`, `test_kyc_masked_and_reveal_logged` |
 | Duplicate checks (mobile, email, PAN, name + DOB); hard block on membership number | `members/duplicates.py` | — | `test_duplicate_detection`, `test_membership_number_hard_block`, `test_lead_duplicate_warning_and_override` |
 | Statuses `PENDING_APPROVAL → ACTIVE → DEFAULT_NOTICE → TERMINATED`, plus `SUSPENDED`, `EXPIRED` | `core/state_machine.py` | `status_definitions` | `test_member_and_reservation_transitions` |
 | Activation blocked unless mandatory fields, down payment and signed agreement are present | `approval_blockers` | `member.require_signed_agreement` | `test_approval_gate`, `test_activation_blockers` |

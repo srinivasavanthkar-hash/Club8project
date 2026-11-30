@@ -1,18 +1,27 @@
 import uuid
-from datetime import date
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends
 from sqlalchemy import select
 
 from app.auth.models import User
 from app.core.db import TransactionalRoute
 from app.core.deps import SessionDep, require_permission
 from app.core.repository import get_or_404, paginate
-from app.core.schemas import Page, PageParams
+from app.core.schemas import Page
 from app.leads import service
 from app.leads.models import Lead, LeadStatusHistory
-from app.leads.schemas import LeadIn, LeadOut, LeadPatch, NoteIn, NoteOut, StatusHistoryOut, StatusIn
+from app.leads.schemas import (
+    LeadFilters,
+    LeadIn,
+    LeadOut,
+    LeadPatch,
+    LeadSearch,
+    NoteIn,
+    NoteOut,
+    StatusHistoryOut,
+    StatusIn,
+)
 
 router = APIRouter(route_class=TransactionalRoute, prefix="/leads", tags=["leads"])
 SORTABLE = {
@@ -24,34 +33,14 @@ SORTABLE = {
 }
 
 
-@router.get("", response_model=Page[LeadOut])
-async def list_leads(
-    session: SessionDep,
-    _: User = Depends(require_permission("lead.view")),
-    params: PageParams = Depends(),
-    q: str | None = None,
-    status: list[str] | None = Query(None),
-    venue_id: uuid.UUID | None = None,
-    opc: str | None = None,
-    salesperson_id: uuid.UUID | None = None,
-    date_from: date | None = None,
-    date_to: date | None = None,
-    follow_up_due: bool = False,
+@router.post("/search", response_model=Page[LeadOut])
+async def search_leads(
+    body: LeadSearch, session: SessionDep, _: User = Depends(require_permission("lead.view"))
 ) -> Page[LeadOut]:
-    stmt = service.list_query(
-        q=q,
-        status=status,
-        venue_id=venue_id,
-        opc=opc,
-        salesperson_id=salesperson_id,
-        date_from=date_from,
-        date_to=date_to,
-        follow_up_due=follow_up_due,
-    )
-    items, total = await paginate(session, stmt, params, SORTABLE, [Lead.entry_date.desc(), Lead.lead_number.desc()])
-    return Page(
-        items=[LeadOut.model_validate(i) for i in items], total=total, page=params.page, page_size=params.page_size
-    )
+    """The leads list: filters, paging and sort in the body (POST, so typed names and numbers stay out of URLs)."""
+    stmt = service.list_query(**body.model_dump(include=set(LeadFilters.model_fields)))
+    items, total = await paginate(session, stmt, body, SORTABLE, [Lead.entry_date.desc(), Lead.lead_number.desc()])
+    return Page(items=[LeadOut.model_validate(i) for i in items], total=total, page=body.page, page_size=body.page_size)
 
 
 @router.post("", response_model=LeadOut, status_code=201)

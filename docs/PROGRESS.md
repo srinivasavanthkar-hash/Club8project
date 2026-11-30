@@ -98,6 +98,14 @@ Still outside this repository: `docs/BUILD_PROMPT.md` Section 3.1 (the file was 
 |---|---|---|
 | Brand icons without the image optimiser | ✓ | Next's optimiser once hung on an icon until the web container restarted; images are served as plain files (`images.unoptimized`), brand files cacheable for a day. `e2e/login-load.spec.ts`: login page and images in under 2 s, all from `/brand` |
 | Database grants for the API's role | ✓ | Migration 0009: default privileges grant every new table to `crm_app`; `tests/integration/test_db_grants.py` (upgrade path from 0001 + a table added later) runs as its own CI step. D-DB-1 |
+| CLAUDE.md (standing rules) | ✓ | Committed as given; differences from the code reported, then fixed in the next branch |
+
+## Privacy fix (branch `fix/aadhaar-and-search-privacy`, 30-11-2026)
+| Item | Done | Notes |
+|---|---|---|
+| Aadhaar masked only | ✓ | Full-storage setting, code path, encrypted copy and config flag removed; no hash of the full number; database CHECK; Reveal refused for Aadhaar; migration 0010 clears stored ciphertext and hashes on any database (masked digits and document copy untouched; activity log entry with counts). Tests: whole-database, log and response sweep for the 12 digits; CHECK; setting gone and refused; migration on old-style rows, twice. D-PRIV-1 |
+| Search and filters by POST | ✓ | Global search, members/leads/reservations/activity lists, all exports and the cancellation preview; old GET routes removed; pages read only status/flags from their address; duplicate warnings link to the record. Route test over the whole OpenAPI description. Scrubbing kept. D-PRIV-2 |
+| CLAUDE.md | ✓ | ASF on saved nights, cancellation notice date (D-32), where the PDF render tests run in CI |
 
 ## CI incidents
 | Date | What happened | Fix |

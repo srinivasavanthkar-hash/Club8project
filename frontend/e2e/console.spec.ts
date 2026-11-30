@@ -4,7 +4,7 @@
  */
 import { type Page } from "@playwright/test";
 import { expect, test } from "./support/clock";
-import { requireIsolatedStack, signIn } from "./support/stack";
+import { apiSearch, requireIsolatedStack, signIn } from "./support/stack";
 
 test.beforeAll(requireIsolatedStack); // signing in writes activity-log entries
 
@@ -45,7 +45,7 @@ test.describe("no console errors", () => {
 
   test("a member record loads without console errors", async ({ page }) => {
     await signIn(page, "demo.manager");
-    const list = (await (await page.request.get("/api/v1/members?page_size=1")).json()) as { items: { id: string }[] };
+    const list = await apiSearch<{ items: { id: string }[] }>(page, "/members/search", { page_size: 1 });
     test.skip(list.items.length === 0, "no members on this stack (run_e2e.py --scenario adds them)");
     const problems = collect(page);
     await page.goto(`/members/${list.items[0]!.id}`); // a full page load: the record is server-rendered, then hydrated

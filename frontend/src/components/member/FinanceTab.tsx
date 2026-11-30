@@ -100,7 +100,7 @@ function PaymentDialog({ member, open, onClose, preset }: { member: Member; open
 
 /** The member's reservations by number, resort, dates and status (newest stay first); "none" is allowed. */
 function ReservationPicker({ memberId, value, onChange }: { memberId: string; value: string; onChange: (id: string) => void }) {
-  const list = useQuery({ queryKey: ["reservations", memberId], queryFn: () => api.get<Page<Reservation>>("/reservations", { member_id: memberId, page_size: 100 }) });
+  const list = useQuery({ queryKey: ["reservations", memberId], queryFn: () => api.search<Page<Reservation>>("/reservations/search", { member_id: memberId, page_size: 100 }) });
   const properties = useMaster("properties");
   const name = (pid: string) => String(properties.data?.find((p) => p.id === pid)?.name ?? "Resort");
   const options = [...(list.data?.items ?? [])]

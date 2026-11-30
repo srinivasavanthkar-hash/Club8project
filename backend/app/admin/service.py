@@ -20,7 +20,7 @@ from app.auth.policy import policy_problems, remember
 from app.auth.recovery import TemporaryPassword, issue_temporary_password
 from app.core.errors import Conflict, NotFound, OverrideRequired, RuleViolation
 from app.core.security import hash_password
-from app.core.settings_store import SETTING_CHOICES, get_setting
+from app.core.settings_store import REMOVED_SETTINGS, SETTING_CHOICES, get_setting
 from app.core.timeutil import fmt_date
 from app.finance.domain import asf_rate_cap_check
 
@@ -177,6 +177,8 @@ def _check(slug: str, row: dict[str, Any]) -> None:
         af, at = row.get("active_from"), row.get("active_to")
         if af is not None and at is not None and at < af:
             bad("'Active to' must be on or after 'Active from'.", "SeriesDates")
+    if slug == "settings" and row.get("key") in REMOVED_SETTINGS:
+        bad(f"This setting no longer exists. {REMOVED_SETTINGS[row['key']]}", "SettingRemoved")
     if slug == "settings" and row.get("key") in SETTING_CHOICES:
         allowed = SETTING_CHOICES[row["key"]]
         if row.get("value") not in [v for v, _ in allowed]:

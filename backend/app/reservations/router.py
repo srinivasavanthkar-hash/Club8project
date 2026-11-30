@@ -2,7 +2,8 @@ import uuid
 from datetime import date
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
 from app.admin.models import DocumentType
@@ -10,7 +11,7 @@ from app.auth.models import User
 from app.core.db import TransactionalRoute
 from app.core.deps import SessionDep, require_permission
 from app.core.repository import get_or_404, paginate
-from app.core.schemas import Page, PageParams
+from app.core.schemas import Page, PageParams, StrList
 from app.correspondence.models import Document, DocumentLink
 from app.entitlement import service as ent_service
 from app.finance import service as fin
@@ -61,31 +62,34 @@ async def create(
     return ReservationOut.model_validate(await service.create(session, member_id, body, user))
 
 
-@router.get("/reservations", response_model=Page[ReservationOut])
-async def list_reservations(
-    session: SessionDep,
-    _: User = Depends(require_permission("reservation.view")),
-    params: PageParams = Depends(),
-    member_id: uuid.UUID | None = None,
-    status: list[str] | None = Query(None),
-    check_in_from: date | None = None,
-    check_in_to: date | None = None,
+class ReservationSearch(PageParams):
+    """Reservations list filters, in a POST body like every list (D-PRIV-2)."""
+
+    member_id: uuid.UUID | None = None
+    status: StrList = None
+    check_in_from: date | None = None
+    check_in_to: date | None = None
+
+
+@router.post("/reservations/search", response_model=Page[ReservationOut])
+async def search_reservations(
+    body: ReservationSearch, session: SessionDep, _: User = Depends(require_permission("reservation.view"))
 ) -> Page[ReservationOut]:
     stmt = select(Reservation).where(Reservation.deleted_at.is_(None))
-    if member_id:
-        stmt = stmt.where(Reservation.member_id == member_id)
-    if status:
-        stmt = stmt.where(Reservation.status.in_(status))
-    if check_in_from:
-        stmt = stmt.where(Reservation.check_in >= check_in_from)
-    if check_in_to:
-        stmt = stmt.where(Reservation.check_in <= check_in_to)
-    items, total = await paginate(session, stmt, params, SORTABLE, [Reservation.check_in.desc()])
+    if body.member_id:
+        stmt = stmt.where(Reservation.member_id == body.member_id)
+    if body.status:
+        stmt = stmt.where(Reservation.status.in_(body.status))
+    if body.check_in_from:
+        stmt = stmt.where(Reservation.check_in >= body.check_in_from)
+    if body.check_in_to:
+        stmt = stmt.where(Reservation.check_in <= body.check_in_to)
+    items, total = await paginate(session, stmt, body, SORTABLE, [Reservation.check_in.desc()])
     return Page(
         items=[ReservationOut.model_validate(i) for i in items],
         total=total,
-        page=params.page,
-        page_size=params.page_size,
+        page=body.page,
+        page_size=body.page_size,
     )
 
 
@@ -171,18 +175,27 @@ async def change_status(
     return {"reservation": ReservationOut.model_validate(r), "entitlement": extra, "asf_withdrawn": asf_withdrawn}
 
 
-@router.get("/reservations/{reservation_id}/cancellation-terms")
+class CancellationTermsIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    communication_ref: str | None = Field(None, pattern=r"^(email|document):[0-9a-f-]{36}$")
+    cancel_date: date | None = None
+    cancel_date_reason: str | None = Field(None, max_length=500)
+
+
+@router.post("/reservations/{reservation_id}/cancellation-terms")
 async def cancellation_terms(
     reservation_id: uuid.UUID,
+    body: CancellationTermsIn,
     session: SessionDep,
     _: User = Depends(require_permission("reservation.status.change")),
-    communication_ref: str | None = Query(None, pattern=r"^(email|document):[0-9a-f-]{36}$"),
-    cancel_date: date | None = None,
-    cancel_date_reason: str | None = Query(None, max_length=500),
 ) -> dict[str, Any]:
     """What cancelling would do: notice date and its source, tier, nights credited and forfeited, ASF withdrawn.
-    Changes nothing; the same rules are checked again when the reservation is cancelled."""
-    return await service.cancellation_terms(session, reservation_id, communication_ref, cancel_date, cancel_date_reason)
+    Changes nothing; the same rules are checked again when the reservation is cancelled. POST because the reason is
+    free text (D-PRIV-2)."""
+    return await service.cancellation_terms(
+        session, reservation_id, body.communication_ref, body.cancel_date, body.cancel_date_reason
+    )
 
 
 @router.post("/reservations/{reservation_id}/reschedule", response_model=ReservationOut)

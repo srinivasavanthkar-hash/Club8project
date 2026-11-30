@@ -41,7 +41,9 @@ test("typed day-first dates stay day-first and reach the API as ISO, in an en-US
   await page.waitForLoadState("networkidle");
   const from = page.getByLabel("Purchased from", { exact: true });
   await expect(from).toHaveAttribute("placeholder", "DD-MM-YYYY");
-  const request = page.waitForRequest((r) => r.url().includes("/api/v1/members?") && r.url().includes("purchase_from=2027-03-05"));
+  const request = page.waitForRequest(
+    (r) => r.method() === "POST" && r.url().endsWith("/api/v1/members/search") && r.postDataJSON()?.purchase_from === "2027-03-05",
+  );
   await from.pressSequentially("05032027");
   await expect(from).toHaveValue("05-03-2027"); // 5 March, not 3 May
   await request;

@@ -81,7 +81,7 @@
    "temp_password_expires_at": null,
    "password_changed_at": null
   },
-  "GET /api/v1/leads?page=1&page_size=1&status=NEW": {
+  "POST /api/v1/leads/search?page=1&page_size=1&status=NEW": {
    "items": [],
    "total": 0,
    "page": 1,
@@ -102,7 +102,7 @@
     "version": 1
    }
   ],
-  "GET /api/v1/leads?page=1&page_size=25": {
+  "POST /api/v1/leads/search?page=1&page_size=25": {
    "items": [
     {
      "id": "a26ae165-ae6c-4945-8f15-de716859c8ff",
@@ -252,19 +252,19 @@
     "has_email": true
    }
   ],
-  "GET /api/v1/leads?page=1&page_size=1&status=ATTENDED": {
+  "POST /api/v1/leads/search?page=1&page_size=1&status=ATTENDED": {
    "items": [],
    "total": 0,
    "page": 1,
    "page_size": 1
   },
-  "GET /api/v1/leads?page=1&page_size=1&status=NOT_INTERESTED": {
+  "POST /api/v1/leads/search?page=1&page_size=1&status=NOT_INTERESTED": {
    "items": [],
    "total": 0,
    "page": 1,
    "page_size": 1
   },
-  "GET /api/v1/leads?page=1&page_size=1&status=CONVERTED": {
+  "POST /api/v1/leads/search?page=1&page_size=1&status=CONVERTED": {
    "items": [
     {
      "id": "a26ae165-ae6c-4945-8f15-de716859c8ff",
@@ -300,13 +300,13 @@
    "page": 1,
    "page_size": 1
   },
-  "GET /api/v1/leads?page=1&page_size=1&status=CONTACTED": {
+  "POST /api/v1/leads/search?page=1&page_size=1&status=CONTACTED": {
    "items": [],
    "total": 0,
    "page": 1,
    "page_size": 1
   },
-  "GET /api/v1/leads?page=1&page_size=1&status=PRESENTATION_SCHEDULED": {
+  "POST /api/v1/leads/search?page=1&page_size=1&status=PRESENTATION_SCHEDULED": {
    "items": [],
    "total": 0,
    "page": 1,
@@ -360,7 +360,7 @@
     "version": 1
    }
   ],
-  "GET /api/v1/members?page=1&page_size=25": {
+  "POST /api/v1/members/search?page=1&page_size=25": {
    "items": [
     {
      "id": "b9f2ec0f-6a64-4d53-a4ad-6de69e7af081",
@@ -664,7 +664,7 @@
     }
    }
   },
-  "GET /api/v1/reservations?member_id=b9f2ec0f-6a64-4d53-a4ad-6de69e7af081&page_size=100": {
+  "POST /api/v1/reservations/search?member_id=b9f2ec0f-6a64-4d53-a4ad-6de69e7af081&page_size=100": {
    "items": [
     {
      "id": "aaebcda5-ed21-4996-b0fa-b6a5d0fa8944",
@@ -1793,7 +1793,7 @@
     "id": "cef80a77-a05a-49bf-85c8-bb447c4ceb3e"
    }
   ],
-  "GET /api/v1/activity-log?member_id=b9f2ec0f-6a64-4d53-a4ad-6de69e7af081&page_size=200": {
+  "POST /api/v1/activity-log/search?member_id=b9f2ec0f-6a64-4d53-a4ad-6de69e7af081&page_size=200": {
    "items": [
     {
      "seq": 82,
@@ -3829,7 +3829,7 @@
    "payments": [],
    "documents": []
   },
-  "GET /api/v1/reservations/aaebcda5-ed21-4996-b0fa-b6a5d0fa8944/cancellation-terms?": {
+  "POST /api/v1/reservations/aaebcda5-ed21-4996-b0fa-b6a5d0fa8944/cancellation-terms?": {
    "confirmed": false,
    "request": null,
    "confirmed_on": null,
@@ -3847,7 +3847,7 @@
    "summary": "Not yet confirmed → 100%: 2.0 nights credited, 0.0 forfeited",
    "problems": []
   },
-  "GET /api/v1/activity-log?page=1&page_size=50": {
+  "POST /api/v1/activity-log/search?page=1&page_size=50": {
    "items": [
     {
      "seq": 120,

@@ -86,6 +86,7 @@ class PersonKey:
     email: str | None = None
     pan: str | None = None  # plain PAN only for comparison in memory (hash in DB)
     membership_number: str | None = None
+    record_id: str | None = None  # the lead's or member's id, so a warning can link straight to the record
 
 
 @dataclass(frozen=True)
@@ -94,6 +95,7 @@ class DuplicateMatch:
     kind: str
     reasons: tuple[str, ...]
     hard: bool
+    record_id: str | None = None
 
 
 def find_duplicates(candidate: PersonKey, existing: Iterable[PersonKey]) -> list[DuplicateMatch]:
@@ -127,7 +129,7 @@ def find_duplicates(candidate: PersonKey, existing: Iterable[PersonKey]) -> list
         ):
             reasons.append("name + date of birth")
         if reasons:
-            out.append(DuplicateMatch(e.ref, e.kind, tuple(reasons), hard))
+            out.append(DuplicateMatch(e.ref, e.kind, tuple(reasons), hard, e.record_id))
     return out
 
 

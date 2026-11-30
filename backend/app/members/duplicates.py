@@ -50,6 +50,7 @@ async def check(
                     None,
                     tuple(x for x in (ld.mobile, ld.whatsapp) if x),
                     ld.email,
+                    record_id=str(ld.id),
                 )
             )
 
@@ -94,6 +95,7 @@ async def check(
                     ap.email or mem.email,
                     pan_match,
                     mem.membership_number,
+                    str(mem.id),
                 )
             )
 
@@ -120,7 +122,11 @@ def enforce(matches: list[DuplicateMatch], override_reason: str | None, can_over
         raise OverrideRequired(
             "Probable duplicate found. Review the matches or save with an override reason.",
             code="ProbableDuplicate",
-            extra={"matches": [{"ref": m.ref, "kind": m.kind, "reasons": list(m.reasons)} for m in matches]},
+            extra={
+                "matches": [
+                    {"ref": m.ref, "kind": m.kind, "reasons": list(m.reasons), "id": m.record_id} for m in matches
+                ]
+            },
         )
     if matches and not can_override:
         raise OverrideRequired(

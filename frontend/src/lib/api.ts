@@ -8,7 +8,7 @@ export type Problem = {
   detail: string;
   code: string;
   errors?: { loc: (string | number)[]; msg: string; type?: string }[];
-  matches?: { ref: string; kind: string; reasons: string[] }[];
+  matches?: { ref: string; kind: string; reasons: string[]; id?: string | null }[];
   blockers?: string[];
   warnings?: string[];
   [k: string]: unknown;
@@ -92,7 +92,40 @@ export const api = {
   post: <T>(path: string, body?: unknown, opts?: Opts) => request<T>("POST", path, body ?? {}, opts),
   patch: <T>(path: string, body: unknown, opts?: Opts) => request<T>("PATCH", path, body, opts),
   put: <T>(path: string, body: unknown, opts?: Opts) => request<T>("PUT", path, body, opts),
+  /** Lists and searches: filters, paging and sort go in a POST body, so what staff type (names, phone numbers)
+   * never appears in a URL (docs/DECISIONS.md D-PRIV-2). Empty filters are left out. */
+  search: <T>(path: string, body: Record<string, unknown>, opts?: Opts) => request<T>("POST", path, compact(body), opts),
+  /** Exports: POST the filters, save the file the server returns. */
+  download: (path: string, body: Record<string, unknown>) => download(path, compact(body)),
 };
+
+/** Drops empty filters (undefined, null, ""), as the old query strings did. */
+export function compact(body: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined && v !== null && v !== ""));
+}
+
+async function download(path: string, body: Record<string, unknown>): Promise<void> {
+  const res = await fetch(`/api/v1${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken() },
+    body: JSON.stringify(body),
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const p = await res.json().catch(() => null);
+    throw new ApiError(p ?? { title: res.statusText, status: res.status, detail: res.statusText, code: "HttpError" });
+  }
+  const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "export";
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export function qs(params: Record<string, unknown>): string {
   const u = new URLSearchParams();

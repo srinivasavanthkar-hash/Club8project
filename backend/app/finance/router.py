@@ -37,7 +37,7 @@ async def list_payments(
     member_id: uuid.UUID,
     session: SessionDep,
     _: User = Depends(require_permission("finance.view")),
-    payment_type: str | None = None,
+    payment_type: str | None = Query(None, pattern=r"^[A-Z0-9_]{1,40}$"),
 ) -> list[PaymentOut]:
     q = select(Payment).where(Payment.member_id == member_id, Payment.deleted_at.is_(None))
     if payment_type:

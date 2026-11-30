@@ -80,7 +80,9 @@ export function ErrorText({ error }: { error: unknown }) {
           {p?.matches?.map((m) => (
             <li key={m.ref}>
               Possible duplicate {m.kind.toLowerCase()}{" "}
-              <Link className="font-medium text-primary underline" href={`/${m.kind.toLowerCase().startsWith("lead") ? "leads" : "members"}?q=${encodeURIComponent(m.ref)}`}>{m.ref}</Link>{" "}
+              {m.id
+                ? <Link className="font-medium text-primary underline" href={`/${m.kind.toLowerCase().startsWith("lead") ? "leads" : "members"}/${m.id}`}>{m.ref}</Link>
+                : <span className="font-medium">{m.ref}</span>}{" "}
               (matched on {m.reasons.join(", ")})
             </li>
           ))}

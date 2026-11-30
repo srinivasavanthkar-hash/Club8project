@@ -3,7 +3,7 @@
 from decimal import Decimal
 from typing import Annotated, Generic, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, PlainSerializer
 
 T = TypeVar("T")
 
@@ -26,13 +26,32 @@ class Page(BaseModel, Generic[T]):
 
 
 class PageParams(BaseModel):
+    """Paging and sort of a list search. Lists are searched by POST with these and the filters in the JSON body, so
+    typed names and phone numbers never appear in a URL (docs/DECISIONS.md D-PRIV-2). Unknown fields are refused."""
+
+    model_config = ConfigDict(extra="forbid")
+
     page: int = Field(1, ge=1)
     page_size: int = Field(25, ge=1, le=200)
-    sort: str | None = None  # "field" or "-field"
+    sort: str | None = Field(None, max_length=40)  # "field" or "-field"
 
     @property
     def offset(self) -> int:
         return (self.page - 1) * self.page_size
+
+
+def _one_or_many(v: object) -> object:
+    return [v] if isinstance(v, str) else v
+
+
+# A filter that takes one value or several ("ACTIVE" or ["ACTIVE", "EXPIRED"]).
+StrList = Annotated[list[Annotated[str, Field(max_length=40)]] | None, BeforeValidator(_one_or_many)]
+SearchText = Annotated[str | None, Field(max_length=100)]
+
+
+class SearchIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    q: str = Field(min_length=1, max_length=100)
 
 
 class ReasonIn(BaseModel):

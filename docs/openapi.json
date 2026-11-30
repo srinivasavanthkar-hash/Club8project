@@ -373,6 +373,76 @@
     }
    }
   },
+  "/api/v1/admin/master-forms": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Master Forms",
+    "description": "How to draw the form and the list of every master table (labels, field types, related tables, choices).",
+    "operationId": "master_forms_api_v1_admin_master_forms_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Master Forms Api V1 Admin Master Forms Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/admin/letter-templates/preview": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Preview Letter Template",
+    "description": "The letter as it would print, filled with FICTITIOUS sample data (nothing is saved or logged).",
+    "operationId": "preview_letter_template_api_v1_admin_letter_templates_preview_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TemplatePreviewIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "string"
+         },
+         "type": "object",
+         "title": "Response Preview Letter Template Api V1 Admin Letter Templates Preview Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/admin/master/{slug}": {
    "get": {
     "tags": [
@@ -1178,183 +1248,24 @@
     }
    }
   },
-  "/api/v1/leads": {
-   "get": {
+  "/api/v1/leads/search": {
+   "post": {
     "tags": [
      "leads"
     ],
-    "summary": "List Leads",
-    "operationId": "list_leads_api_v1_leads_get",
-    "parameters": [
-     {
-      "name": "q",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Q"
+    "summary": "Search Leads",
+    "description": "The leads list: filters, paging and sort in the body (POST, so typed names and numbers stay out of URLs).",
+    "operationId": "search_leads_api_v1_leads_search_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LeadSearch"
+       }
       }
      },
-     {
-      "name": "status",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "array",
-         "items": {
-          "type": "string"
-         }
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Status"
-      }
-     },
-     {
-      "name": "venue_id",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "uuid"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Venue Id"
-      }
-     },
-     {
-      "name": "opc",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Opc"
-      }
-     },
-     {
-      "name": "salesperson_id",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "uuid"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Salesperson Id"
-      }
-     },
-     {
-      "name": "date_from",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "date"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Date From"
-      }
-     },
-     {
-      "name": "date_to",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "date"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Date To"
-      }
-     },
-     {
-      "name": "follow_up_due",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "boolean",
-       "default": false,
-       "title": "Follow Up Due"
-      }
-     },
-     {
-      "name": "page",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "integer",
-       "minimum": 1,
-       "default": 1,
-       "title": "Page"
-      }
-     },
-     {
-      "name": "page_size",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "integer",
-       "maximum": 200,
-       "minimum": 1,
-       "default": 25,
-       "title": "Page Size"
-      }
-     },
-     {
-      "name": "sort",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Sort"
-      }
-     }
-    ],
+     "required": true
+    },
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -1377,7 +1288,9 @@
       }
      }
     }
-   },
+   }
+  },
+  "/api/v1/leads": {
    "post": {
     "tags": [
      "leads"
@@ -1385,14 +1298,14 @@
     "summary": "Create Lead",
     "operationId": "create_lead_api_v1_leads_post",
     "requestBody": {
-     "required": true,
      "content": {
       "application/json": {
        "schema": {
         "$ref": "#/components/schemas/LeadIn"
        }
       }
-     }
+     },
+     "required": true
     },
     "responses": {
      "201": {
@@ -1691,175 +1604,24 @@
     }
    }
   },
-  "/api/v1/members": {
-   "get": {
+  "/api/v1/members/search": {
+   "post": {
     "tags": [
      "members"
     ],
-    "summary": "List Members",
-    "operationId": "list_members_api_v1_members_get",
-    "parameters": [
-     {
-      "name": "q",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Q"
+    "summary": "Search Members",
+    "description": "The members list: filters, paging and sort in the body (POST, so typed names and numbers stay out of URLs).",
+    "operationId": "search_members_api_v1_members_search_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MemberSearch"
+       }
       }
      },
-     {
-      "name": "status",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "array",
-         "items": {
-          "type": "string"
-         }
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Status"
-      }
-     },
-     {
-      "name": "company_id",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "uuid"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Company Id"
-      }
-     },
-     {
-      "name": "relationship_manager_id",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "uuid"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Relationship Manager Id"
-      }
-     },
-     {
-      "name": "purchase_from",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "date"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Purchase From"
-      }
-     },
-     {
-      "name": "purchase_to",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "date"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Purchase To"
-      }
-     },
-     {
-      "name": "custom_field",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "description": "key=value, matches custom fields",
-       "title": "Custom Field"
-      },
-      "description": "key=value, matches custom fields"
-     },
-     {
-      "name": "page",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "integer",
-       "minimum": 1,
-       "default": 1,
-       "title": "Page"
-      }
-     },
-     {
-      "name": "page_size",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "integer",
-       "maximum": 200,
-       "minimum": 1,
-       "default": 25,
-       "title": "Page Size"
-      }
-     },
-     {
-      "name": "sort",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Sort"
-      }
-     }
-    ],
+     "required": true
+    },
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -1882,7 +1644,9 @@
       }
      }
     }
-   },
+   }
+  },
+  "/api/v1/members": {
    "post": {
     "tags": [
      "members"
@@ -1890,14 +1654,14 @@
     "summary": "Create Member",
     "operationId": "create_member_api_v1_members_post",
     "requestBody": {
-     "required": true,
      "content": {
       "application/json": {
        "schema": {
         "$ref": "#/components/schemas/MemberIn"
        }
       }
-     }
+     },
+     "required": true
     },
     "responses": {
      "201": {
@@ -1906,6 +1670,96 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/MemberOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/members/number-series": {
+   "get": {
+    "tags": [
+     "members"
+    ],
+    "summary": "Number Series",
+    "description": "Membership number series that fit a new member (company, sales venue, home property, purchase date), most\nspecific first, and the one to pre-select (null when none fits or two are equally specific).",
+    "operationId": "number_series_api_v1_members_number_series_get",
+    "parameters": [
+     {
+      "name": "company_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Company Id"
+      }
+     },
+     {
+      "name": "purchase_date",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "title": "Purchase Date"
+      }
+     },
+     {
+      "name": "venue_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Venue Id"
+      }
+     },
+     {
+      "name": "home_property_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Home Property Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Number Series Api V1 Members Number Series Get"
         }
        }
       }
@@ -2532,7 +2386,8 @@
       "schema": {
        "anyOf": [
         {
-         "type": "string"
+         "type": "string",
+         "pattern": "^[A-Z0-9_]{1,40}$"
         },
         {
          "type": "null"
@@ -3575,124 +3430,23 @@
     }
    }
   },
-  "/api/v1/reservations": {
-   "get": {
+  "/api/v1/reservations/search": {
+   "post": {
     "tags": [
      "reservations"
     ],
-    "summary": "List Reservations",
-    "operationId": "list_reservations_api_v1_reservations_get",
-    "parameters": [
-     {
-      "name": "member_id",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "uuid"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Member Id"
+    "summary": "Search Reservations",
+    "operationId": "search_reservations_api_v1_reservations_search_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReservationSearch"
+       }
       }
      },
-     {
-      "name": "status",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "array",
-         "items": {
-          "type": "string"
-         }
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Status"
-      }
-     },
-     {
-      "name": "check_in_from",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "date"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Check In From"
-      }
-     },
-     {
-      "name": "check_in_to",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "date"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Check In To"
-      }
-     },
-     {
-      "name": "page",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "integer",
-       "minimum": 1,
-       "default": 1,
-       "title": "Page"
-      }
-     },
-     {
-      "name": "page_size",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "integer",
-       "maximum": 200,
-       "minimum": 1,
-       "default": 25,
-       "title": "Page Size"
-      }
-     },
-     {
-      "name": "sort",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Sort"
-      }
-     }
-    ],
+     "required": true
+    },
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -3798,6 +3552,62 @@
          "type": "object",
          "additionalProperties": true,
          "title": "Response Change Status Api V1 Reservations  Reservation Id  Status Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/reservations/{reservation_id}/cancellation-terms": {
+   "post": {
+    "tags": [
+     "reservations"
+    ],
+    "summary": "Cancellation Terms",
+    "description": "What cancelling would do: notice date and its source, tier, nights credited and forfeited, ASF withdrawn.\nChanges nothing; the same rules are checked again when the reservation is cancelled. POST because the reason is\nfree text (D-PRIV-2).",
+    "operationId": "cancellation_terms_api_v1_reservations__reservation_id__cancellation_terms_post",
+    "parameters": [
+     {
+      "name": "reservation_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Reservation Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CancellationTermsIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Cancellation Terms Api V1 Reservations  Reservation Id  Cancellation Terms Post"
         }
        }
       }
@@ -4360,7 +4170,8 @@
       "schema": {
        "anyOf": [
         {
-         "type": "string"
+         "type": "string",
+         "pattern": "^[A-Za-z_]{1,40}$"
         },
         {
          "type": "null"
@@ -4599,7 +4410,8 @@
         {
          "type": "array",
          "items": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^[A-Za-z_]{1,40}$"
          }
         },
         {
@@ -4639,173 +4451,23 @@
     }
    }
   },
-  "/api/v1/activity-log": {
-   "get": {
+  "/api/v1/activity-log/search": {
+   "post": {
     "tags": [
      "audit"
     ],
-    "summary": "List Activity",
-    "operationId": "list_activity_api_v1_activity_log_get",
-    "parameters": [
-     {
-      "name": "user_id",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "uuid"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "User Id"
+    "summary": "Search Activity",
+    "operationId": "search_activity_api_v1_activity_log_search_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ActivitySearch"
+       }
       }
      },
-     {
-      "name": "date_from",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "date"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Date From"
-      }
-     },
-     {
-      "name": "date_to",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "date"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Date To"
-      }
-     },
-     {
-      "name": "action",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "array",
-         "items": {
-          "type": "string"
-         }
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Action"
-      }
-     },
-     {
-      "name": "entity_type",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Entity Type"
-      }
-     },
-     {
-      "name": "entity_id",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Entity Id"
-      }
-     },
-     {
-      "name": "member_id",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "uuid"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Member Id"
-      }
-     },
-     {
-      "name": "page",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "integer",
-       "minimum": 1,
-       "default": 1,
-       "title": "Page"
-      }
-     },
-     {
-      "name": "page_size",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "integer",
-       "maximum": 200,
-       "minimum": 1,
-       "default": 25,
-       "title": "Page Size"
-      }
-     },
-     {
-      "name": "sort",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Sort"
-      }
-     }
-    ],
+     "required": true
+    },
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -4854,131 +4516,22 @@
    }
   },
   "/api/v1/exports/leads": {
-   "get": {
+   "post": {
     "tags": [
      "exports"
     ],
     "summary": "Export Leads",
-    "operationId": "export_leads_api_v1_exports_leads_get",
-    "parameters": [
-     {
-      "name": "fmt",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "enum": [
-        "csv",
-        "xlsx"
-       ],
-       "type": "string",
-       "default": "csv",
-       "title": "Fmt"
+    "operationId": "export_leads_api_v1_exports_leads_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LeadsExport"
+       }
       }
      },
-     {
-      "name": "q",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Q"
-      }
-     },
-     {
-      "name": "status",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "array",
-         "items": {
-          "type": "string"
-         }
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Status"
-      }
-     },
-     {
-      "name": "venue_id",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "uuid"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Venue Id"
-      }
-     },
-     {
-      "name": "salesperson_id",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "uuid"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Salesperson Id"
-      }
-     },
-     {
-      "name": "date_from",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "date"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Date From"
-      }
-     },
-     {
-      "name": "date_to",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "date"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Date To"
-      }
-     }
-    ],
+     "required": true
+    },
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -5002,63 +4555,22 @@
    }
   },
   "/api/v1/exports/members": {
-   "get": {
+   "post": {
     "tags": [
      "exports"
     ],
     "summary": "Export Members",
-    "operationId": "export_members_api_v1_exports_members_get",
-    "parameters": [
-     {
-      "name": "fmt",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "enum": [
-        "csv",
-        "xlsx"
-       ],
-       "type": "string",
-       "default": "csv",
-       "title": "Fmt"
+    "operationId": "export_members_api_v1_exports_members_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MembersExport"
+       }
       }
      },
-     {
-      "name": "q",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Q"
-      }
-     },
-     {
-      "name": "status",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "array",
-         "items": {
-          "type": "string"
-         }
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Status"
-      }
-     }
-    ],
+     "required": true
+    },
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -5082,95 +4594,22 @@
    }
   },
   "/api/v1/exports/payments": {
-   "get": {
+   "post": {
     "tags": [
      "exports"
     ],
     "summary": "Export Payments",
-    "operationId": "export_payments_api_v1_exports_payments_get",
-    "parameters": [
-     {
-      "name": "fmt",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "enum": [
-        "csv",
-        "xlsx"
-       ],
-       "type": "string",
-       "default": "csv",
-       "title": "Fmt"
+    "operationId": "export_payments_api_v1_exports_payments_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PaymentsExport"
+       }
       }
      },
-     {
-      "name": "date_from",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "date"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Date From"
-      }
-     },
-     {
-      "name": "date_to",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "date"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Date To"
-      }
-     },
-     {
-      "name": "payment_type",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Payment Type"
-      }
-     },
-     {
-      "name": "member_id",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "uuid"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Member Id"
-      }
-     }
-    ],
+     "required": true
+    },
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -5194,81 +4633,22 @@
    }
   },
   "/api/v1/exports/reservations": {
-   "get": {
+   "post": {
     "tags": [
      "exports"
     ],
     "summary": "Export Reservations",
-    "operationId": "export_reservations_api_v1_exports_reservations_get",
-    "parameters": [
-     {
-      "name": "fmt",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "enum": [
-        "csv",
-        "xlsx"
-       ],
-       "type": "string",
-       "default": "csv",
-       "title": "Fmt"
+    "operationId": "export_reservations_api_v1_exports_reservations_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReservationsExport"
+       }
       }
      },
-     {
-      "name": "status",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "array",
-         "items": {
-          "type": "string"
-         }
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Status"
-      }
-     },
-     {
-      "name": "check_in_from",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "date"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Check In From"
-      }
-     },
-     {
-      "name": "check_in_to",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "date"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Check In To"
-      }
-     }
-    ],
+     "required": true
+    },
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -5292,47 +4672,22 @@
    }
   },
   "/api/v1/exports/entitlement": {
-   "get": {
+   "post": {
     "tags": [
      "exports"
     ],
     "summary": "Export Entitlement",
-    "operationId": "export_entitlement_api_v1_exports_entitlement_get",
-    "parameters": [
-     {
-      "name": "fmt",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "enum": [
-        "csv",
-        "xlsx"
-       ],
-       "type": "string",
-       "default": "csv",
-       "title": "Fmt"
+    "operationId": "export_entitlement_api_v1_exports_entitlement_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EntitlementExport"
+       }
       }
      },
-     {
-      "name": "status",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "array",
-         "items": {
-          "type": "string"
-         }
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Status"
-      }
-     }
-    ],
+     "required": true
+    },
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -5356,131 +4711,22 @@
    }
   },
   "/api/v1/exports/activity-log": {
-   "get": {
+   "post": {
     "tags": [
      "exports"
     ],
     "summary": "Export Activity",
-    "operationId": "export_activity_api_v1_exports_activity_log_get",
-    "parameters": [
-     {
-      "name": "fmt",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "enum": [
-        "csv",
-        "xlsx"
-       ],
-       "type": "string",
-       "default": "csv",
-       "title": "Fmt"
+    "operationId": "export_activity_api_v1_exports_activity_log_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ActivityExport"
+       }
       }
      },
-     {
-      "name": "user_id",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "uuid"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "User Id"
-      }
-     },
-     {
-      "name": "date_from",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "date"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Date From"
-      }
-     },
-     {
-      "name": "date_to",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "date"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Date To"
-      }
-     },
-     {
-      "name": "action",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "array",
-         "items": {
-          "type": "string"
-         }
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Action"
-      }
-     },
-     {
-      "name": "entity_type",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Entity Type"
-      }
-     },
-     {
-      "name": "member_id",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "uuid"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Member Id"
-      }
-     }
-    ],
+     "required": true
+    },
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -5504,40 +4750,38 @@
    }
   },
   "/api/v1/search": {
-   "get": {
+   "post": {
     "tags": [
      "search"
     ],
     "summary": "Search",
-    "operationId": "search_api_v1_search_get",
-    "parameters": [
-     {
-      "name": "q",
-      "in": "query",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "minLength": 1,
-       "maxLength": 100,
-       "title": "Q"
+    "description": "Global search. POST so what is typed (names, phone numbers) never appears in a URL (D-PRIV-2).",
+    "operationId": "search_api_v1_search_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SearchIn"
+       }
       }
-     }
-    ],
+     },
+     "required": true
+    },
     "responses": {
      "200": {
       "description": "Successful Response",
       "content": {
        "application/json": {
         "schema": {
-         "type": "object",
          "additionalProperties": {
-          "type": "array",
           "items": {
-           "type": "object",
-           "additionalProperties": true
-          }
+           "additionalProperties": true,
+           "type": "object"
+          },
+          "type": "array"
          },
-         "title": "Response Search Api V1 Search Get"
+         "type": "object",
+         "title": "Response Search Api V1 Search Post"
         }
        }
       }
@@ -5577,6 +4821,29 @@
      }
     }
    }
+  },
+  "/api/v1/ui-settings": {
+   "get": {
+    "tags": [
+     "ui"
+    ],
+    "summary": "Ui Settings",
+    "operationId": "ui_settings_api_v1_ui_settings_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Ui Settings Api V1 Ui Settings Get"
+        }
+       }
+      }
+     }
+    }
+   }
   }
  },
  "components": {
@@ -5593,6 +4860,228 @@
      "is_active"
     ],
     "title": "ActiveIn"
+   },
+   "ActivityExport": {
+    "properties": {
+     "fmt": {
+      "type": "string",
+      "enum": [
+       "csv",
+       "xlsx"
+      ],
+      "title": "Fmt",
+      "default": "csv"
+     },
+     "user_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "User Id"
+     },
+     "date_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date From"
+     },
+     "date_to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date To"
+     },
+     "action": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string",
+         "maxLength": 40
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Action"
+     },
+     "entity_type": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 60
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entity Type"
+     },
+     "entity_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 64
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entity Id"
+     },
+     "member_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Member Id"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "ActivityExport"
+   },
+   "ActivitySearch": {
+    "properties": {
+     "page": {
+      "type": "integer",
+      "minimum": 1.0,
+      "title": "Page",
+      "default": 1
+     },
+     "page_size": {
+      "type": "integer",
+      "maximum": 200.0,
+      "minimum": 1.0,
+      "title": "Page Size",
+      "default": 25
+     },
+     "sort": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sort"
+     },
+     "user_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "User Id"
+     },
+     "date_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date From"
+     },
+     "date_to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date To"
+     },
+     "action": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string",
+         "maxLength": 40
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Action"
+     },
+     "entity_type": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 60
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entity Type"
+     },
+     "entity_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 64
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entity Id"
+     },
+     "member_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Member Id"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "ActivitySearch"
    },
    "AddressIn": {
     "properties": {
@@ -6182,6 +5671,49 @@
     ],
     "title": "CallIn"
    },
+   "CancellationTermsIn": {
+    "properties": {
+     "communication_ref": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^(email|document):[0-9a-f-]{36}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Communication Ref"
+     },
+     "cancel_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cancel Date"
+     },
+     "cancel_date_reason": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cancel Date Reason"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "CancellationTermsIn"
+   },
    "ChangePasswordIn": {
     "properties": {
      "current_password": {
@@ -6514,6 +6046,37 @@
      "body"
     ],
     "title": "EmailIn"
+   },
+   "EntitlementExport": {
+    "properties": {
+     "fmt": {
+      "type": "string",
+      "enum": [
+       "csv",
+       "xlsx"
+      ],
+      "title": "Fmt",
+      "default": "csv"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string",
+         "maxLength": 40
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "EntitlementExport"
    },
    "ForgotConfigOut": {
     "properties": {
@@ -7433,6 +6996,238 @@
     ],
     "title": "LeadPatch"
    },
+   "LeadSearch": {
+    "properties": {
+     "page": {
+      "type": "integer",
+      "minimum": 1.0,
+      "title": "Page",
+      "default": 1
+     },
+     "page_size": {
+      "type": "integer",
+      "maximum": 200.0,
+      "minimum": 1.0,
+      "title": "Page Size",
+      "default": 25
+     },
+     "sort": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sort"
+     },
+     "q": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Q"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string",
+         "maxLength": 40
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status"
+     },
+     "venue_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Venue Id"
+     },
+     "opc": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Opc"
+     },
+     "salesperson_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Salesperson Id"
+     },
+     "date_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date From"
+     },
+     "date_to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date To"
+     },
+     "follow_up_due": {
+      "type": "boolean",
+      "title": "Follow Up Due",
+      "default": false
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "LeadSearch"
+   },
+   "LeadsExport": {
+    "properties": {
+     "fmt": {
+      "type": "string",
+      "enum": [
+       "csv",
+       "xlsx"
+      ],
+      "title": "Fmt",
+      "default": "csv"
+     },
+     "q": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Q"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string",
+         "maxLength": 40
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status"
+     },
+     "venue_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Venue Id"
+     },
+     "opc": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Opc"
+     },
+     "salesperson_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Salesperson Id"
+     },
+     "date_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date From"
+     },
+     "date_to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date To"
+     },
+     "follow_up_due": {
+      "type": "boolean",
+      "title": "Follow Up Due",
+      "default": false
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "LeadsExport"
+   },
    "LoginIn": {
     "properties": {
      "username": {
@@ -7603,7 +7398,31 @@
        }
       ],
       "title": "Membership Number",
-      "description": "Number part only; prefix comes from the brand"
+      "description": "Number part only (paper members); the prefix comes from the series"
+     },
+     "number_series_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Number Series Id"
+     },
+     "home_property_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Home Property Id"
      },
      "purchase_date": {
       "type": "string",
@@ -8384,6 +8203,23 @@
       ],
       "title": "Venue Id"
      },
+     "number_series_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Number Series Id"
+     },
+     "home_property_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Home Property Id"
+     },
      "custom_fields": {
       "additionalProperties": true,
       "type": "object",
@@ -8460,6 +8296,8 @@
      "source_lead_id",
      "opc_name",
      "venue_id",
+     "number_series_id",
+     "home_property_id",
      "custom_fields",
      "credit_balance",
      "version",
@@ -8630,6 +8468,18 @@
        }
       ],
       "title": "Custom Fields"
+     },
+     "home_property_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Home Property Id"
      }
     },
     "type": "object",
@@ -8638,6 +8488,230 @@
     ],
     "title": "MemberPatch",
     "description": "Editable profile fields (finance figures are changed through Finance, not here)."
+   },
+   "MemberSearch": {
+    "properties": {
+     "page": {
+      "type": "integer",
+      "minimum": 1.0,
+      "title": "Page",
+      "default": 1
+     },
+     "page_size": {
+      "type": "integer",
+      "maximum": 200.0,
+      "minimum": 1.0,
+      "title": "Page Size",
+      "default": 25
+     },
+     "sort": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sort"
+     },
+     "q": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Q"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string",
+         "maxLength": 40
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status"
+     },
+     "company_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Id"
+     },
+     "relationship_manager_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Relationship Manager Id"
+     },
+     "purchase_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Purchase From"
+     },
+     "purchase_to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Purchase To"
+     },
+     "custom_field": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Custom Field",
+      "description": "key=value, matches custom fields"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "MemberSearch"
+   },
+   "MembersExport": {
+    "properties": {
+     "fmt": {
+      "type": "string",
+      "enum": [
+       "csv",
+       "xlsx"
+      ],
+      "title": "Fmt",
+      "default": "csv"
+     },
+     "q": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Q"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string",
+         "maxLength": 40
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status"
+     },
+     "company_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Id"
+     },
+     "relationship_manager_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Relationship Manager Id"
+     },
+     "purchase_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Purchase From"
+     },
+     "purchase_to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Purchase To"
+     },
+     "custom_field": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Custom Field",
+      "description": "key=value, matches custom fields"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "MembersExport"
    },
    "MessageOut": {
     "properties": {
@@ -9435,6 +9509,70 @@
     ],
     "title": "PaymentResult"
    },
+   "PaymentsExport": {
+    "properties": {
+     "fmt": {
+      "type": "string",
+      "enum": [
+       "csv",
+       "xlsx"
+      ],
+      "title": "Fmt",
+      "default": "csv"
+     },
+     "date_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date From"
+     },
+     "date_to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date To"
+     },
+     "payment_type": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Z0-9_]{1,40}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Payment Type"
+     },
+     "member_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Member Id"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "PaymentsExport"
+   },
    "PermsIn": {
     "properties": {
      "permissions": {
@@ -9681,6 +9819,15 @@
       },
       "type": "array",
       "title": "Payments"
+     },
+     "documents": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Documents",
+      "default": []
      }
     },
     "type": "object",
@@ -10020,6 +10167,18 @@
       ],
       "title": "Warnings Overridden"
      },
+     "cancellation": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cancellation"
+     },
      "version": {
       "type": "integer",
       "title": "Version"
@@ -10073,6 +10232,145 @@
      "version"
     ],
     "title": "ReservationOut"
+   },
+   "ReservationSearch": {
+    "properties": {
+     "page": {
+      "type": "integer",
+      "minimum": 1.0,
+      "title": "Page",
+      "default": 1
+     },
+     "page_size": {
+      "type": "integer",
+      "maximum": 200.0,
+      "minimum": 1.0,
+      "title": "Page Size",
+      "default": 25
+     },
+     "sort": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sort"
+     },
+     "member_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Member Id"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string",
+         "maxLength": 40
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status"
+     },
+     "check_in_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Check In From"
+     },
+     "check_in_to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Check In To"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "ReservationSearch",
+    "description": "Reservations list filters, in a POST body like every list (D-PRIV-2)."
+   },
+   "ReservationsExport": {
+    "properties": {
+     "fmt": {
+      "type": "string",
+      "enum": [
+       "csv",
+       "xlsx"
+      ],
+      "title": "Fmt",
+      "default": "csv"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string",
+         "maxLength": 40
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status"
+     },
+     "check_in_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Check In From"
+     },
+     "check_in_to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Check In To"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "ReservationsExport"
    },
    "ResetOut": {
     "properties": {
@@ -10384,6 +10682,22 @@
     ],
     "title": "ScheduleOut"
    },
+   "SearchIn": {
+    "properties": {
+     "q": {
+      "type": "string",
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Q"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "q"
+    ],
+    "title": "SearchIn"
+   },
    "SecurityPolicyIn": {
     "properties": {
      "reason": {
@@ -10518,6 +10832,18 @@
        }
       ],
       "title": "Cancel Date"
+     },
+     "cancel_date_reason": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cancel Date Reason"
      }
     },
     "type": "object",
@@ -10525,6 +10851,26 @@
      "to_status"
     ],
     "title": "StatusChangeIn"
+   },
+   "TemplatePreviewIn": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "maxLength": 40,
+      "title": "Code"
+     },
+     "body_html": {
+      "type": "string",
+      "maxLength": 100000,
+      "title": "Body Html"
+     }
+    },
+    "type": "object",
+    "required": [
+     "code",
+     "body_html"
+    ],
+    "title": "TemplatePreviewIn"
    },
    "TerminateIn": {
     "properties": {

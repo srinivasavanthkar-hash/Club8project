@@ -2,16 +2,16 @@ import uuid
 from datetime import date
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
-from sqlalchemy import select
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import Select, select
 
 from app.audit.models import RecordVersion
 from app.auth.models import User
 from app.core.db import TransactionalRoute
 from app.core.deps import SessionDep, require_permission
 from app.core.repository import get_or_404, paginate
-from app.core.schemas import Page, PageParams
+from app.core.schemas import Page, PageParams, SearchText, StrList
 from app.leads.models import Lead
 from app.members import duplicates, service
 from app.members.models import Member, MemberApplicant, MemberStatusHistory
@@ -50,37 +50,51 @@ def _item(m: Member) -> MemberListItem:
     )
 
 
-@router.get("/members", response_model=Page[MemberListItem])
-async def list_members(
-    session: SessionDep,
-    _: User = Depends(require_permission("member.view")),
-    params: PageParams = Depends(),
-    q: str | None = None,
-    status: list[str] | None = Query(None),
-    company_id: uuid.UUID | None = None,
-    relationship_manager_id: uuid.UUID | None = None,
-    purchase_from: date | None = None,
-    purchase_to: date | None = None,
-    custom_field: str | None = Query(None, description="key=value, matches custom fields"),
-) -> Page[MemberListItem]:
+class MemberFilters(BaseModel):
+    """Members list and export filters. Sent in a POST body, never in the URL (D-PRIV-2)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    q: SearchText = None  # number, name, mobile or email
+    status: StrList = None
+    company_id: uuid.UUID | None = None
+    relationship_manager_id: uuid.UUID | None = None
+    purchase_from: date | None = None
+    purchase_to: date | None = None
+    custom_field: str | None = Field(None, max_length=200, description="key=value, matches custom fields")
+
+
+class MemberSearch(MemberFilters, PageParams):
+    pass
+
+
+def member_list_query(f: MemberFilters) -> Select[Any]:
     stmt = select(Member).where(Member.deleted_at.is_(None))
-    if q:
-        stmt = stmt.where(member_search_clause(q))
-    if status:
-        stmt = stmt.where(Member.status.in_(status))
-    if company_id:
-        stmt = stmt.where(Member.company_id == company_id)
-    if relationship_manager_id:
-        stmt = stmt.where(Member.relationship_manager_id == relationship_manager_id)
-    if purchase_from:
-        stmt = stmt.where(Member.purchase_date >= purchase_from)
-    if purchase_to:
-        stmt = stmt.where(Member.purchase_date <= purchase_to)
-    if custom_field and "=" in custom_field:
-        k, v = custom_field.split("=", 1)
+    if f.q:
+        stmt = stmt.where(member_search_clause(f.q))
+    if f.status:
+        stmt = stmt.where(Member.status.in_(f.status))
+    if f.company_id:
+        stmt = stmt.where(Member.company_id == f.company_id)
+    if f.relationship_manager_id:
+        stmt = stmt.where(Member.relationship_manager_id == f.relationship_manager_id)
+    if f.purchase_from:
+        stmt = stmt.where(Member.purchase_date >= f.purchase_from)
+    if f.purchase_to:
+        stmt = stmt.where(Member.purchase_date <= f.purchase_to)
+    if f.custom_field and "=" in f.custom_field:
+        k, v = f.custom_field.split("=", 1)
         stmt = stmt.where(Member.custom_fields.contains({k: v}))
-    items, total = await paginate(session, stmt, params, SORTABLE, [Member.purchase_date.desc()])
-    return Page(items=[_item(m) for m in items], total=total, page=params.page, page_size=params.page_size)
+    return stmt
+
+
+@router.post("/members/search", response_model=Page[MemberListItem])
+async def search_members(
+    body: MemberSearch, session: SessionDep, _: User = Depends(require_permission("member.view"))
+) -> Page[MemberListItem]:
+    """The members list: filters, paging and sort in the body (POST, so typed names and numbers stay out of URLs)."""
+    items, total = await paginate(session, member_list_query(body), body, SORTABLE, [Member.purchase_date.desc()])
+    return Page(items=[_item(m) for m in items], total=total, page=body.page, page_size=body.page_size)
 
 
 @router.post("/members", response_model=MemberOut, status_code=201)
@@ -156,7 +170,9 @@ async def duplicate_check(
         email=body.email,
         pans=body.pans,
     )
-    return [{"ref": m.ref, "kind": m.kind, "reasons": list(m.reasons), "hard": m.hard} for m in matches]
+    return [
+        {"ref": m.ref, "kind": m.kind, "reasons": list(m.reasons), "hard": m.hard, "id": m.record_id} for m in matches
+    ]
 
 
 @router.get("/members/{member_id}", response_model=MemberOut)

@@ -37,7 +37,7 @@ async def test_login_lockout_and_audit(api):
 
 async def test_unauthenticated_and_csrf(api):
     api.c.cookies.clear()
-    assert (await api.get("/api/v1/members")).status_code == 401
+    assert (await api.get("/api/v1/dashboard")).status_code == 401
     await api.login("demo.sales")
     r = await api.c.post("/api/v1/leads", json={"prospect_name": "No Csrf", "mobile": "9123456780"})
     assert r.status_code == 403 and r.json()["code"] == "CsrfFailed"
@@ -45,8 +45,8 @@ async def test_unauthenticated_and_csrf(api):
 
 async def test_rbac_enforced_server_side(api):
     await api.login("demo.marketing")
-    assert (await api.get("/api/v1/members")).status_code == 403
-    assert (await api.get("/api/v1/activity-log")).status_code == 403
+    assert (await api.post("/api/v1/members/search", json={})).status_code == 403
+    assert (await api.post("/api/v1/activity-log/search", json={})).status_code == 403
     await api.login("demo.finance")
     r = await api.post("/api/v1/members/00000000-0000-0000-0000-000000000000/approve", json={})
     assert r.status_code == 403 and r.json()["missing"] == ["member.approve"]
@@ -135,7 +135,7 @@ async def test_global_search(api):
         m["applicants"][0]["full_name"].split()[-1],
         m["email"].upper(),
     ):
-        res = ok(await api.get("/api/v1/search", params={"q": q}))
+        res = ok(await api.post("/api/v1/search", json={"q": q}))
         assert any(x["id"] == m["id"] for x in res["members"]), q
 
 
@@ -196,11 +196,11 @@ async def test_cash_disabled_and_card_number_never_stored(api):
 
 async def test_exports_are_logged(api):
     await api.login("demo.manager")
-    r = await api.get("/api/v1/exports/members", params={"fmt": "xlsx"})
+    r = await api.post("/api/v1/exports/members", json={"fmt": "xlsx"})
     assert r.status_code == 200 and r.content[:2] == b"PK"
-    r = await api.get("/api/v1/exports/leads")
+    r = await api.post("/api/v1/exports/leads", json={})
     assert r.status_code == 200 and r.text.startswith("﻿")
-    log = ok(await api.get("/api/v1/activity-log", params={"action": "EXPORT"}))
+    log = ok(await api.post("/api/v1/activity-log/search", json={"action": "EXPORT"}))
     assert log["total"] >= 2
 
 
@@ -213,7 +213,7 @@ async def test_kyc_masked_and_reveal_logged(api):
     await api.login("demo.manager")
     v = ok(await api.post(f"/api/v1/kyc/{kyc['id']}/reveal"))
     assert len(v["value"]) == 10 and v["value"].endswith(kyc["masked"][-4:])
-    log = ok(await api.get("/api/v1/activity-log", params={"action": "KYC_VIEW", "member_id": m["id"]}))
+    log = ok(await api.post("/api/v1/activity-log/search", json={"action": "KYC_VIEW", "member_id": m["id"]}))
     assert log["total"] == 1
 
 

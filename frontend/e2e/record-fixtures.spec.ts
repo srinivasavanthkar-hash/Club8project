@@ -1,8 +1,8 @@
 /** Records API responses for the visual / accessibility suites (see e2e/support/fixtures.ts). Opt-in only. */
 import { expect, test } from "@playwright/test";
-import { signIn } from "./support/stack";
+import { apiSearch, signIn } from "./support/stack";
 import fs from "node:fs";
-import { FIXTURE_FILE, keyOf, type Recording } from "./support/fixtures";
+import { FIXTURE_FILE, isReplayedPost, keyOf, recordingKey, type Recording } from "./support/fixtures";
 
 test.skip(!process.env.RECORD_FIXTURES, "set RECORD_FIXTURES=1 to re-record");
 
@@ -12,18 +12,19 @@ test("record API fixtures from the demo stack", async ({ page }) => {
   page.on("response", async (res) => {
     const url = new URL(res.url());
     const method = res.request().method();
-    const isQuote = url.pathname.endsWith("/reservations/quote");
-    const isPreview = url.pathname.endsWith("/admin/letter-templates/preview"); // fictitious sample data only
-    if (!url.pathname.startsWith("/api/v1/") || (method !== "GET" && !isQuote && !isPreview) || !res.ok()) return;
-    try { rec.responses[`${method} ${keyOf(url)}`] = await res.json(); } catch { /* not JSON */ }
+    if (!url.pathname.startsWith("/api/v1/") || (method !== "GET" && !isReplayedPost(url)) || !res.ok()) return;
+    try {
+      const key = method === "GET" ? `GET ${keyOf(url)}` : recordingKey(url, res.request().postDataJSON());
+      rec.responses[key] = await res.json();
+    } catch { /* not JSON */ }
   });
   await page.goto("/login");
   await signIn(page, "demo.admin"); // completes the 2FA step (demo authenticator key)
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
-  const members = await (await page.request.get("/api/v1/members?q=MSMC8-9001")).json();
-  const member = members.items[0].id as string;
-  const res = await (await page.request.get(`/api/v1/reservations?member_id=${member}`)).json();
-  rec.ids = { member, reservation: res.items[0].id };
+  const members = await apiSearch<{ items: { id: string }[] }>(page, "/members/search", { q: "MSMC8-9001" });
+  const member = members.items[0]!.id;
+  const res = await apiSearch<{ items: { id: string }[] }>(page, "/reservations/search", { member_id: member });
+  rec.ids = { member, reservation: res.items[0]!.id };
   const visit = async (url: string) => { await page.goto(url); await page.waitForLoadState("networkidle"); await page.waitForTimeout(500); };
   await visit("/");
   await visit("/leads");

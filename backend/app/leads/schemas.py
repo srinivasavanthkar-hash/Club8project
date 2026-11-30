@@ -1,10 +1,29 @@
 import uuid
 from datetime import date, datetime
 
-from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
-from app.core.schemas import ORM
+from app.core.schemas import ORM, PageParams, SearchText, StrList
 from app.core.validators import validate_mobile
+
+
+class LeadFilters(BaseModel):
+    """Leads list and export filters. Sent in a POST body, never in the URL (D-PRIV-2)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    q: SearchText = None  # name, lead ID, mobile or email
+    status: StrList = None
+    venue_id: uuid.UUID | None = None
+    opc: SearchText = None
+    salesperson_id: uuid.UUID | None = None
+    date_from: date | None = None
+    date_to: date | None = None
+    follow_up_due: bool = False
+
+
+class LeadSearch(LeadFilters, PageParams):
+    pass
 
 
 class LeadIn(BaseModel):

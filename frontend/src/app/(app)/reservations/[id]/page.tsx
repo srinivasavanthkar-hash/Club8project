@@ -66,8 +66,9 @@ export default function ReservationPage({ params }: { params: Promise<{ id: stri
   const open = !!data && !["DECLINED", "CANCELLED"].includes(status) && can("reservation.status.change");
   const terms = useQuery({
     queryKey: ["cancellation-terms", id, status, commRef, cancelDate, dateReason],
-    queryFn: () => api.get<CancellationTerms>(`/reservations/${id}/cancellation-terms`, {
-      communication_ref: commRef || undefined, cancel_date: cancelDate || undefined, cancel_date_reason: dateReason || undefined,
+    // POST: the reason is free text and stays out of the address (nothing is changed by this preview)
+    queryFn: () => api.search<CancellationTerms>(`/reservations/${id}/cancellation-terms`, {
+      communication_ref: commRef, cancel_date: cancelDate, cancel_date_reason: dateReason,
     }),
     enabled: open,
     placeholderData: (prev) => prev,

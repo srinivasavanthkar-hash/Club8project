@@ -38,7 +38,7 @@ export default function MembersPage() {
   const s = useListState("members", { q: "", status: "", company_id: "", purchase_from: "", purchase_to: "" });
   const { data, isLoading } = useQuery({
     queryKey: ["members", s.filters, s.page, s.sort],
-    queryFn: () => api.get<Page<Row>>("/members", { ...s.filters, page: s.page, page_size: 25, sort: s.sort }),
+    queryFn: () => api.search<Page<Row>>("/members/search", { ...s.filters, page: s.page, page_size: 25, sort: s.sort }),
   });
   const active = ["status", "company_id", "purchase_from", "purchase_to"].filter((k) => s.filters[k as keyof typeof s.filters]).length;
   return (

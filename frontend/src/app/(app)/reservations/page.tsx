@@ -44,7 +44,7 @@ export default function ReservationsPage() {
   const s = useListState("reservations", { status: "", check_in_from: "", check_in_to: "" });
   const { data, isLoading } = useQuery({
     queryKey: ["reservations-all", s.filters, s.page, s.sort],
-    queryFn: () => api.get<Page<Reservation>>("/reservations", { ...s.filters, page: s.page, page_size: 25, sort: s.sort }),
+    queryFn: () => api.search<Page<Reservation>>("/reservations/search", { ...s.filters, page: s.page, page_size: 25, sort: s.sort }),
   });
   return (
     <div className="flex flex-col gap-4">

@@ -31,13 +31,19 @@ const QUERIES = ["90", "MSMC8-1", "Test Member 4", "98450", "@example.com", "L-2
 export default function (data) {
   const jar = http.cookieJar();
   for (const [k, v] of Object.entries(data.cookies)) jar.set(BASE, k, v[0]);
+  // searches are POSTs with the text in the body (never in the URL), with the CSRF header like the app
+  const post = (path, body, kind) =>
+    http.post(`${BASE}/api/v1${path}`, JSON.stringify(body), {
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": (data.cookies.crm_csrf || [""])[0] },
+      tags: { kind },
+    });
   group("search", () => {
     const q = QUERIES[Math.floor(Math.random() * QUERIES.length)];
-    const r = http.get(`${BASE}/api/v1/search?q=${encodeURIComponent(q)}`, { tags: { kind: "search" } });
+    const r = post("/search", { q }, "search");
     check(r, { "search 200": (x) => x.status === 200 });
   });
   group("pages", () => {
-    const list = http.get(`${BASE}/api/v1/members?page_size=25&status=ACTIVE`, { tags: { kind: "page" } });
+    const list = post("/members/search", { page_size: 25, status: "ACTIVE" }, "page");
     check(list, { "members 200": (x) => x.status === 200 });
     const items = list.json("items") || [];
     if (items.length) {

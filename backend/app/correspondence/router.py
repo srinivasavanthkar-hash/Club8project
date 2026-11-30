@@ -1,9 +1,9 @@
 import uuid
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, StringConstraints
 from sqlalchemy import select
 
 from app.admin.models import Company, Property
@@ -282,7 +282,7 @@ async def list_documents(
     member_id: uuid.UUID,
     session: SessionDep,
     _: User = Depends(require_permission("document.view")),
-    entity_type: str | None = None,
+    entity_type: str | None = Query(None, pattern=r"^[A-Za-z_]{1,40}$"),
     entity_id: uuid.UUID | None = None,
 ) -> list[dict[str, Any]]:
     q = select(Document).where(Document.member_id == member_id, Document.deleted_at.is_(None))
@@ -355,6 +355,6 @@ async def timeline(
     member_id: uuid.UUID,
     session: SessionDep,
     _: User = Depends(require_permission("member.view")),
-    types: list[str] | None = Query(None),
+    types: list[Annotated[str, StringConstraints(pattern=r"^[A-Za-z_]{1,40}$")]] | None = Query(None),
 ) -> list[dict[str, Any]]:
     return await service.timeline(session, member_id, set(types) if types else None)

@@ -381,7 +381,7 @@ async def test_document_rules(api):
     assert (await api.get(f"/api/v1/documents/{d['id']}/url")).status_code == 403  # sales lacks kyc.view_full
     await api.login("demo.manager")
     ok(await api.get(f"/api/v1/documents/{d['id']}/url", params={"inline": "false"}))
-    log = ok(await api.get("/api/v1/activity-log", params={"action": "SENSITIVE_DOWNLOAD", "member_id": m["id"]}))
+    log = ok(await api.post("/api/v1/activity-log/search", json={"action": "SENSITIVE_DOWNLOAD", "member_id": m["id"]}))
     assert log["total"] == 1
     assert (await api.post(f"/api/v1/documents/{d['id']}/delete", json={"reason": ""})).status_code == 422
     ok(await api.post(f"/api/v1/documents/{d['id']}/delete", json={"reason": "Uploaded to wrong member"}))

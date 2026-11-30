@@ -5,7 +5,7 @@
  */
 import { type Page } from "@playwright/test";
 import { expect, test } from "./support/clock";
-import { signIn } from "./support/stack";
+import { apiSearch, signIn } from "./support/stack";
 import path from "node:path";
 
 const DIR = process.env.UI_AUDIT_DIR;
@@ -22,12 +22,11 @@ async function login(page: Page, user = "demo.admin") {
 }
 
 async function ids(page: Page) {
-  const get = async <T,>(url: string) => (await (await page.request.get(url)).json()) as T;
-  const members = await get<{ items: { id: string; membership_number: string }[] }>("/api/v1/members?q=MSMC8-9001");
+  const members = await apiSearch<{ items: { id: string; membership_number: string }[] }>(page, "/members/search", { q: "MSMC8-9001" });
   const member = members.items[0]!.id;
-  const leads = await get<{ items: { id: string; member_id: string | null }[] }>("/api/v1/leads?page_size=100");
+  const leads = await apiSearch<{ items: { id: string; member_id: string | null }[] }>(page, "/leads/search", { page_size: 100 });
   const lead = (leads.items.find((l) => l.member_id === member) ?? leads.items[0]!).id;
-  const res = await get<{ items: { id: string }[] }>(`/api/v1/reservations?member_id=${member}`);
+  const res = await apiSearch<{ items: { id: string }[] }>(page, "/reservations/search", { member_id: member });
   return { member, lead, reservation: res.items[0]!.id };
 }
 

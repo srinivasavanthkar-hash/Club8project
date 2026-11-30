@@ -40,23 +40,19 @@ from app.members.schemas import ApplicantIn, KycIn, MemberIn, MemberPatch
 from app.members.status import set_status
 
 
-def _kyc_row(k: KycIn, aadhaar_full: bool) -> ApplicantKyc:
+def _kyc_row(k: KycIn) -> ApplicantKyc:
     try:
-        return _kyc_row_unchecked(k, aadhaar_full)
+        return _kyc_row_unchecked(k)
     except ValueError as e:
         raise RuleViolation(f"{k.id_type}: {e}", code="KycInvalid") from e
 
 
-def _kyc_row_unchecked(k: KycIn, aadhaar_full: bool) -> ApplicantKyc:
+def _kyc_row_unchecked(k: KycIn) -> ApplicantKyc:
     if k.id_type == "AADHAAR":
-        digits = validate_aadhaar(k.value)  # validate before masking
-        return ApplicantKyc(
-            id_type="AADHAAR",
-            masked=mask_aadhaar(digits),
-            value_encrypted=encrypt_field(digits) if aadhaar_full else None,
-            lookup_hash=lookup_hash(digits),
-            document_id=k.document_id,
-        )
+        # Masked only (D-PRIV-1): the number is checked, then only the last 4 digits are kept. No ciphertext and no
+        # hash of the full number; a database CHECK refuses either on an Aadhaar row.
+        digits = validate_aadhaar(k.value)
+        return ApplicantKyc(id_type="AADHAAR", masked=mask_aadhaar(digits), document_id=k.document_id)
     value = validate_pan(k.value) if k.id_type == "PAN" else k.value.strip().upper()
     if k.id_type == "PASSPORT" and k.expiry_date is None:
         raise RuleViolation("Passport expiry date is required", code="PassportExpiry")
@@ -221,9 +217,7 @@ async def _membership_number(
 
 
 async def create(session: AsyncSession, data: MemberIn, user: User, *, from_lead: Lead | None = None) -> Member:
-    s = await get_settings_map(
-        session, ["member.min_applicant_age", "member.min_kyc_ids_per_applicant", "kyc.aadhaar_full_storage"]
-    )
+    s = await get_settings_map(session, ["member.min_applicant_age", "member.min_kyc_ids_per_applicant"])
     min_age, min_ids = int(s["member.min_applicant_age"]), int(s["member.min_kyc_ids_per_applicant"])
     _check_applicant(data.applicant1, min_age, min_ids, "Applicant 1")
     if data.applicant2:
@@ -336,7 +330,7 @@ async def create(session: AsyncSession, data: MemberIn, user: User, *, from_lead
         session.add(ap)
         await session.flush()
         for k in a.kyc:
-            row = _kyc_row(k, bool(s["kyc.aadhaar_full_storage"]))
+            row = _kyc_row(k)
             row.applicant_id = ap.id
             session.add(row)
     for o in data.joining_offers:
@@ -545,7 +539,7 @@ async def update(session: AsyncSession, member_id: uuid.UUID, data: MemberPatch,
         member.custom_fields = await _validate_custom_fields(
             session, member.product_id, {**member.custom_fields, **data.custom_fields}
         )
-    s = await get_settings_map(session, ["member.min_applicant_age", "kyc.aadhaar_full_storage"])
+    s = await get_settings_map(session, ["member.min_applicant_age"])
     for pos, ap_in in ((1, data.applicant1), (2, data.applicant2)):
         if ap_in is None:
             continue
@@ -562,9 +556,12 @@ async def update(session: AsyncSession, member_id: uuid.UUID, data: MemberPatch,
         await session.flush()
         existing = {k.id_type: k for k in ap.kyc if k.deleted_at is None}
         for k in ap_in.kyc:
-            new = _kyc_row(k, bool(s["kyc.aadhaar_full_storage"]))
+            new = _kyc_row(k)
             old = existing.get(k.id_type)
-            if old is not None and old.lookup_hash == new.lookup_hash:
+            # the same ID again: Aadhaar keeps only its masked form, so that is what is compared
+            if old is not None and (
+                old.masked == new.masked if k.id_type == "AADHAAR" else old.lookup_hash == new.lookup_hash
+            ):
                 if k.document_id:
                     old.document_id = k.document_id
                 continue
@@ -586,7 +583,7 @@ async def reveal_kyc(session: AsyncSession, kyc_id: uuid.UUID, user: User) -> tu
     k = await session.get(ApplicantKyc, kyc_id)
     if k is None or k.deleted_at is not None:
         raise NotFound("KYC record not found")
-    if k.value_encrypted is None:
+    if k.id_type == "AADHAAR" or k.value_encrypted is None:
         raise RuleViolation("Only the masked value is stored for this ID", code="MaskedOnly")
     ap = await session.get(MemberApplicant, k.applicant_id)
     audit.record(
