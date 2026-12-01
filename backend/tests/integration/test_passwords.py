@@ -79,13 +79,13 @@ async def test_admin_reset_keeps_2fa_and_forces_change_before_anything_else(api)
     async with device() as phone:
         await phone.login(u["username"], PW)
         secret = await enable_totp(phone)
-        assert (await phone.get("/api/v1/members")).status_code == 200
+        assert (await phone.get("/api/v1/dashboard")).status_code == 200
 
         out = await admin_reset(api, u["id"])
         assert out["status"] == "RESET" and out["temporary_password"] and out["expires_at"]
         temp = out["temporary_password"]
         # every existing session ends at once (no 15-minute gap): the phone's access token is refused now
-        r = await phone.get("/api/v1/members")
+        r = await phone.get("/api/v1/dashboard")
         assert r.status_code == 401 and r.json()["code"] == "SessionRevoked"
         assert (await phone.c.post("/api/v1/auth/refresh")).status_code == 401
 
@@ -94,8 +94,8 @@ async def test_admin_reset_keeps_2fa_and_forces_change_before_anything_else(api)
     assert r.status_code == 401 and r.json()["code"] == "TotpRequired"
     me = ok(await login_raw(api, u["username"], temp, secret))
     assert me["must_change_password"] and me["password_is_temporary"] and me["permissions"] == []
-    for url in ("/api/v1/members", "/api/v1/leads", "/api/v1/dashboard"):
-        r = await api.get(url)
+    for url in ("/api/v1/members/search", "/api/v1/leads/search", "/api/v1/dashboard"):
+        r = await (api.get(url) if url.endswith("dashboard") else api.post(url, json={}))
         assert r.status_code == 403 and r.json()["code"] == "PasswordChangeRequired", url
     assert ok(await api.get("/api/v1/auth/me"))["must_change_password"]
 
@@ -117,7 +117,7 @@ async def test_admin_reset_keeps_2fa_and_forces_change_before_anything_else(api)
     assert r.status_code == 422 and r.json()["problems"][0]["code"] == "TooShort"
     me = ok(await change(temp, "Brand-New-Phrase-For-Me"))
     assert not me["must_change_password"] and not me["password_is_temporary"] and me["permissions"]
-    assert (await api.get("/api/v1/members")).status_code == 200
+    assert (await api.get("/api/v1/dashboard")).status_code == 200
     # still the same 2FA afterwards
     assert ok(await login_raw(api, u["username"], "Brand-New-Phrase-For-Me", secret))["totp_enabled"]
 
@@ -146,8 +146,8 @@ async def test_change_password_sign_out_other_devices(api):
         )
         ok(r)
         assert "crm_access" in r.cookies  # this device continues with fresh tokens
-        assert (await api.get("/api/v1/members")).status_code == 200
-        r = await laptop.get("/api/v1/members")
+        assert (await api.get("/api/v1/dashboard")).status_code == 200
+        r = await laptop.get("/api/v1/dashboard")
         assert r.status_code == 401 and r.json()["code"] == "SessionRevoked"
         assert (await laptop.c.post("/api/v1/auth/refresh")).status_code == 401
 
@@ -163,7 +163,7 @@ async def test_change_password_sign_out_other_devices(api):
                 },
             )
         )
-        assert (await laptop.get("/api/v1/members")).status_code == 200
+        assert (await laptop.get("/api/v1/dashboard")).status_code == 200
     assert (await actions_for(u["id"])).count("PASSWORD_CHANGED") == 2
 
 
@@ -258,7 +258,7 @@ async def test_resetting_an_admin_needs_a_second_admin(api):
         await target_session.login(target["username"], PW)
         out = await admin_reset(api, target["id"], "Admin locked out, confirmed in person")
         assert out["status"] == "PENDING_APPROVAL" and out["temporary_password"] is None
-        assert (await target_session.get("/api/v1/members")).status_code == 200  # nothing happens until approved
+        assert (await target_session.get("/api/v1/dashboard")).status_code == 200  # nothing happens until approved
         r = await api.post(f"/api/v1/admin/users/{target['id']}/reset-password", json={"reason": "Second attempt"})
         assert r.status_code == 409 and r.json()["code"] == "ResetAlreadyPending"
         rid = out["request_id"]
@@ -273,7 +273,7 @@ async def test_resetting_an_admin_needs_a_second_admin(api):
         r = await api.post(f"/api/v1/admin/reset-requests/{rid}/approve", json={"reason": "Confirmed by phone"})
         res = ok(r)
         assert res["status"] == "RESET" and res["temporary_password"]
-        assert (await target_session.get("/api/v1/members")).status_code == 401
+        assert (await target_session.get("/api/v1/dashboard")).status_code == 401
     me = ok(await login_raw(api, target["username"], res["temporary_password"]))
     assert me["must_change_password"]
     log = await actions_for(target["id"])

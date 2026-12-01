@@ -50,7 +50,7 @@ export function GlobalSearch() {
 
   const { data, isFetching } = useQuery({
     queryKey: ["search", debounced],
-    queryFn: () => api.get<SearchResult>("/search", { q: debounced }),
+    queryFn: () => api.search<SearchResult>("/search", { q: debounced }),
     enabled: debounced.length >= 2,
   });
 

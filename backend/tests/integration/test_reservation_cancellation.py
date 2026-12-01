@@ -65,25 +65,23 @@ async def test_notice_counts_from_the_written_request(api, engine):
     ref = await _member_email(api, m, today - timedelta(days=10))
     terms_url = f"/api/v1/reservations/{r['id']}/cancellation-terms"
 
-    t = ok(await api.get(terms_url, params={"communication_ref": ref}))
+    t = ok(await api.post(terms_url, json={"communication_ref": ref}))
     assert t["default_date"] == (today - timedelta(days=10)).isoformat() and t["date_source"] == "REQUEST"
     assert t["notice_days"] == 35 and t["tier_percent"] == "100" and t["problems"] == []
     assert t["summary"] == "35 days' notice → 100%: 4.0 nights credited, 0.0 forfeited"
     assert t["request"]["label"] == "Please cancel my Goa stay"
 
     # staff may move the date, with a reason, but not into the future or before the confirmation
-    t = ok(await api.get(terms_url, params={"communication_ref": ref, "cancel_date": today.isoformat()}))
+    t = ok(await api.post(terms_url, json={"communication_ref": ref, "cancel_date": today.isoformat()}))
     assert t["problems"] == ["Give a reason for changing the cancellation date"]
     future = (today + timedelta(days=1)).isoformat()
     t = ok(
-        await api.get(
-            terms_url, params={"communication_ref": ref, "cancel_date": future, "cancel_date_reason": "x y z"}
-        )
+        await api.post(terms_url, json={"communication_ref": ref, "cancel_date": future, "cancel_date_reason": "x y z"})
     )
     assert "The cancellation date cannot be in the future" in t["problems"]
     early = (today - timedelta(days=20)).isoformat()
     t = ok(
-        await api.get(terms_url, params={"communication_ref": ref, "cancel_date": early, "cancel_date_reason": "x y z"})
+        await api.post(terms_url, json={"communication_ref": ref, "cancel_date": early, "cancel_date_reason": "x y z"})
     )
     assert any("before the booking was confirmed" in p for p in t["problems"])
 
@@ -148,8 +146,8 @@ async def test_uploaded_letter_counts_from_its_upload_day(api, engine):
         201,
     )
     t = ok(
-        await api.get(
-            f"/api/v1/reservations/{r['id']}/cancellation-terms", params={"communication_ref": f"document:{doc['id']}"}
+        await api.post(
+            f"/api/v1/reservations/{r['id']}/cancellation-terms", json={"communication_ref": f"document:{doc['id']}"}
         )
     )
     assert t["default_date"] == today.isoformat() and t["request"]["label"] == "member-letter.pdf"
@@ -161,7 +159,7 @@ async def test_request_before_confirmation_counts_from_the_confirmation(api, eng
     today = today_ist()
     r = await _confirmed_days_ago(api, engine, m, today + timedelta(days=30), days=3)
     ref = await _member_email(api, m, today - timedelta(days=9))
-    t = ok(await api.get(f"/api/v1/reservations/{r['id']}/cancellation-terms", params={"communication_ref": ref}))
+    t = ok(await api.post(f"/api/v1/reservations/{r['id']}/cancellation-terms", json={"communication_ref": ref}))
     assert t["date_source"] == "CONFIRMATION" and t["default_date"] == (today - timedelta(days=3)).isoformat()
     assert t["notice_days"] == 33 and t["problems"] == []
 

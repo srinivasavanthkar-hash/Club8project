@@ -78,14 +78,14 @@ async def test_user_and_role_management(api):
         )
     )
     await api.login("demo.marketing")
-    assert (await api.get("/api/v1/members")).status_code == 200  # management granted it
+    assert (await api.post("/api/v1/members/search", json={})).status_code == 200  # management granted it
     await api.login("demo.admin")
     ok(await api.put("/api/v1/admin/roles/MARKETING/permissions", json={"permissions": mkt["permissions"]}))
     assert (
         await api.put("/api/v1/admin/roles/MARKETING/permissions", json={"permissions": ["no.such"]})
     ).status_code == 422
     ok(await api.put(f"/api/v1/admin/users/{u['id']}/active", json={"is_active": False}))
-    log = ok(await api.get("/api/v1/activity-log", params={"action": "PERMISSION_CHANGE"}))
+    log = ok(await api.post("/api/v1/activity-log/search", json={"action": "PERMISSION_CHANGE"}))
     assert log["total"] >= 3
     assert len(ok(await api.get("/api/v1/admin/permissions"))) > 30
 
@@ -185,9 +185,9 @@ async def test_lists_filters_dashboards(api):
         ),
         201,
     )
-    res = ok(await api.get("/api/v1/leads", params={"follow_up_due": True, "sort": "-entry_date"}))
+    res = ok(await api.post("/api/v1/leads/search", json={"follow_up_due": True, "sort": "-entry_date"}))
     assert any(x["id"] == lead["id"] for x in res["items"])
-    assert (await api.get("/api/v1/leads", params={"sort": "password"})).status_code == 422
+    assert (await api.post("/api/v1/leads/search", json={"sort": "password"})).status_code == 422
     fu = ok(await api.get("/api/v1/leads/follow-ups"))
     assert any(any(x["id"] == lead["id"] for x in b["overdue"]) for b in fu)
     await api.login("demo.manager")
@@ -196,14 +196,14 @@ async def test_lists_filters_dashboards(api):
     ok(await api.get("/api/v1/finance/dashboard"))
     totals = ok(await api.get("/api/v1/finance/totals"))
     assert "INR" in totals["collected"]
-    page = ok(await api.get("/api/v1/members", params={"status": ["ACTIVE"], "page_size": 5}))
+    page = ok(await api.post("/api/v1/members/search", json={"status": ["ACTIVE"], "page_size": 5}))
     assert page["page_size"] == 5 and page["total"] >= 1
-    ok(await api.get("/api/v1/reservations", params={"member_id": m["id"]}))
+    ok(await api.post("/api/v1/reservations/search", json={"member_id": m["id"]}))
     ok(await api.get(f"/api/v1/members/{m['id']}/history"))
     ok(await api.get(f"/api/v1/members/{m['id']}/status-history"))
     ok(await api.get("/api/v1/calls/follow-ups"))
     for e in ("payments", "reservations", "entitlement", "activity-log"):
-        assert (await api.get(f"/api/v1/exports/{e}")).status_code == 200
+        assert (await api.post(f"/api/v1/exports/{e}", json={})).status_code == 200
     dups = ok(await api.post("/api/v1/duplicates/check", json={"mobiles": ["9822200001"]}))
     assert dups and dups[0]["kind"] == "LEAD"
 

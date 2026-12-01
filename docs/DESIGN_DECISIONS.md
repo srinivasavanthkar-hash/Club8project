@@ -11,7 +11,7 @@ This page records UX behaviour changes made in the UI layer during the restyle, 
 | **KYC reveal auto-hides after 30 seconds.** | Reduces shoulder-surfing. Each reveal is still a separate logged API call. |
 | **Masked mobile numbers in lists** (`+91 98XXX XX308`). Full numbers stay on detail pages. | The brief's formatting rule, and less personal data on screen. |
 | **Toasts** confirm successful saves. Errors stay inline. A **409 conflict** shows "Someone else updated this record" with Reload. | Silent success was a usability gap. |
-| **Deep links into lists** (`/members?status=PENDING_APPROVAL`, `/leads?follow_up_due=1`, `?q=`). | Dashboard tiles open filtered lists, and duplicate warnings link to the matching record. |
+| **Deep links into lists** (`/members?status=PENDING_APPROVAL`, `/leads?follow_up_due=1`): status and flags only, never search text (D-PRIV-2). | Dashboard tiles open filtered lists; duplicate warnings link straight to the matching record. |
 | **Saved searches** became chips, and naming one uses an inline field instead of `window.prompt()`. | Same storage (per browser). |
 | **Recent searches** are kept in memory for the browser tab only, never in `localStorage`. | They can contain names. |
 | **Table preferences** (density, hidden columns) and **sidebar collapsed** are stored in `localStorage`. | Per-user conveniences. They contain no personal data. |

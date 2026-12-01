@@ -31,7 +31,6 @@ DEFAULTS: dict[str, Any] = {
     "member.min_applicant_age": 18,
     "documents.max_upload_mb": 15,
     "documents.allowed_types": ["application/pdf", "image/jpeg", "image/png"],
-    "kyc.aadhaar_full_storage": False,
     # Password policy (docs/PASSWORD_PROMPT.md Section 5, NIST SP 800-63B): length and screening, no composition
     # rules, no periodic expiry.
     "password.min_length": 12,
@@ -54,6 +53,11 @@ DEFAULTS: dict[str, Any] = {
 # Settings that take one of a fixed set of values: the Admin form shows a dropdown and the server refuses others.
 SETTING_CHOICES: dict[str, list[tuple[str, str]]] = {
     "ui.week_start": [("MONDAY", "Monday"), ("SUNDAY", "Sunday")],
+}
+
+# Settings that were removed on purpose and must not come back through Admin (the server refuses the key).
+REMOVED_SETTINGS: dict[str, str] = {
+    "kyc.aadhaar_full_storage": "Aadhaar is stored masked only; full storage was removed (docs/DECISIONS.md D-PRIV-1).",
 }
 
 

@@ -174,7 +174,7 @@ const clip1: ClipDef = {
         const dt = s.shared.dates as KavyaDates;
         // the request submitted in section 2
         const api = await apiAs("demo.reservations");
-        const list = await api.call<{ items: { id: string; status: string; check_in: string }[] }>("GET", `/reservations?member_id=${s.shared.kavya.id}&page_size=100`);
+        const list = await api.call<{ items: { id: string; status: string; check_in: string }[] }>("POST", "/reservations/search", { member_id: s.shared.kavya.id, page_size: 100 });
         await api.dispose();
         const req = list.items.find((r) => r.status === "REQUESTED" && r.check_in === dt.request.check_in);
         if (!req) throw new Error("the 4-night request from section 2 was not found");

@@ -38,7 +38,9 @@ async def test_lead_duplicate_warning_and_override(api):
     )
     assert r.status_code == 201
     log = ok(
-        await (await _as(api, "demo.manager")).get("/api/v1/activity-log", params={"action": "DUPLICATE_OVERRIDE"})
+        await (await _as(api, "demo.manager")).post(
+            "/api/v1/activity-log/search", json={"action": "DUPLICATE_OVERRIDE"}
+        )
     )
     assert log["total"] >= 1
 
@@ -87,7 +89,7 @@ async def test_failed_conversion_rolls_back_everything(api):
     assert r.status_code == 422 and r.json()["code"] == "ReferenceRequired"
     lead2 = ok(await api.get(f"/api/v1/leads/{lead['id']}"))
     assert lead2["status"] == "ATTENDED" and lead2["member_id"] is None
-    res = ok(await api.get("/api/v1/members", params={"q": payload["email"]}))
+    res = ok(await api.post("/api/v1/members/search", json={"q": payload["email"]}))
     assert res["total"] == 0
 
 
@@ -151,7 +153,7 @@ async def test_custom_fields(api):
     assert m["custom_fields"] == {"referral_code": "REF-42"}
     r = await api.post("/api/v1/members", json=await member_payload(api, custom_fields={"nope": 1}))
     assert r.status_code == 422
-    found = ok(await api.get("/api/v1/members", params={"custom_field": "referral_code=REF-42"}))
+    found = ok(await api.post("/api/v1/members/search", json={"custom_field": "referral_code=REF-42"}))
     assert found["total"] == 1
 
 

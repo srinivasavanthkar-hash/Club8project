@@ -151,7 +151,7 @@ async def test_reset_ends_sessions_clears_lockout_and_notifies(api):
         await forgot(api, u["email"])
         await dispatch.drain()
         assert (await complete(api, token_from(mails_to(u["email"])[-1]), "Willow-Signal-Harbor-42")).status_code == 204
-        assert (await phone.get("/api/v1/members")).status_code == 401  # every session ended
+        assert (await phone.get("/api/v1/dashboard")).status_code == 401  # every session ended
     assert "crm_access" not in api.c.cookies  # not signed in automatically
     ok(await login_raw(api, u["username"], "Willow-Signal-Harbor-42"))  # lockout cleared
     await dispatch.drain()
@@ -248,7 +248,7 @@ async def test_admin_option_a_sends_a_link_and_notifications_never_contain_passw
         )
         assert out["status"] == "LINK_SENT" and out["temporary_password"] is None
         assert out["link_sent_to"].startswith("m***@")
-        assert (await phone.get("/api/v1/members")).status_code == 401  # option A also ends every session
+        assert (await phone.get("/api/v1/dashboard")).status_code == 401  # option A also ends every session
     r = await api.post(
         f"/api/v1/admin/users/{no_mail['id']}/reset-password", json={"reason": "No email here", "method": "EMAIL_LINK"}
     )

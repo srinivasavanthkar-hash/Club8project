@@ -19,7 +19,7 @@ None of these block delivery. The current default is in brackets and is configur
 12. **K8 forms.** If the K8 application form or agreement differs from Club8's, extra fields can be added per product without code changes. *[Custom-fields mechanism ready]*
 
 ## Policy and setup
-13. **Aadhaar and cash.** The CRM stores a masked Aadhaar number and masked copy only, unless the company confirms a legal basis and Aadhaar Data Vault compliance for full storage. The agreement prohibits cash, so Cash is disabled; please confirm. *[Masked only; Cash disabled]*
+13. **Aadhaar and cash.** The CRM stores a masked Aadhaar number (last 4 digits) and a masked copy only. The option to store the full number has been removed (D-PRIV-1); adding it back would need a confirmed legal basis, Aadhaar Data Vault compliance and a new decision. The agreement prohibits cash, so Cash is disabled; please confirm. *[Masked only (decided 30-11-2026); Cash disabled]*
 14. **Mailbox sync.** Is direct mailbox synchronisation required, and with which provider (Microsoft 365 or Google Workspace)? *[Manual capture plus .eml/.msg import; `EmailIngestionPort` extension point]*
 15. **Final roles.** Who may approve members, correct payments, issue default notices, terminate memberships, override reservation rules, delete documents and view full KYC? *[Seed roles in `auth/permissions.py`; editable in Admin]*
 16. **Hosting and numbering.** Does Club8 already have an Azure subscription / Microsoft 365 tenant? Please confirm the backup retention (35-day PITR + weekly dumps kept 7 years) and whether receipt numbers are per company or shared. *[Per company, per calendar year. D-23]*

@@ -6,23 +6,26 @@ import uuid
 from datetime import date
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends
 from fastapi.responses import Response
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
 from app.audit import service as audit
-from app.audit.router import activity_query
+from app.audit.router import ActivityFilters, activity_query
 from app.auth.models import User
 from app.core.db import TransactionalRoute
 from app.core.deps import SessionDep, require_permission
 from app.core.errors import Forbidden
+from app.core.schemas import StrList
 from app.core.timeutil import today_ist
 from app.entitlement import service as ent_service
 from app.finance.models import Payment
 from app.leads import service as lead_service
+from app.leads.schemas import LeadFilters
 from app.members.models import Member
+from app.members.router import MemberFilters, member_list_query
 from app.reservations.models import Reservation
-from app.search.service import member_search_clause
 
 router = APIRouter(route_class=TransactionalRoute, prefix="/exports", tags=["exports"])
 MAX_ROWS = 200_000
@@ -83,28 +86,52 @@ def _log(session: Any, entity: str, fmt: str, n: int, filters: dict[str, Any]) -
 Fmt = Literal["csv", "xlsx"]
 
 
-@router.get("/leads")
+# Every export is a POST with its filters in the JSON body, like the lists, so a typed name or phone number never
+# appears in a URL (D-PRIV-2). The browser downloads the response as a file.
+class _Format(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    fmt: Fmt = "csv"
+
+
+class LeadsExport(LeadFilters, _Format):
+    pass
+
+
+class MembersExport(MemberFilters, _Format):
+    pass
+
+
+class PaymentsExport(_Format):
+    date_from: date | None = None
+    date_to: date | None = None
+    payment_type: str | None = Field(None, pattern=r"^[A-Z0-9_]{1,40}$")
+    member_id: uuid.UUID | None = None
+
+
+class ReservationsExport(_Format):
+    status: StrList = None
+    check_in_from: date | None = None
+    check_in_to: date | None = None
+
+
+class EntitlementExport(_Format):
+    status: StrList = None
+
+
+class ActivityExport(ActivityFilters, _Format):
+    pass
+
+
+def _filters(body: BaseModel) -> dict[str, Any]:
+    return body.model_dump(exclude={"fmt"})
+
+
+@router.post("/leads")
 async def export_leads(
-    session: SessionDep,
-    _: User = Depends(require_permission("export.run", "lead.view")),
-    fmt: Fmt = "csv",
-    q: str | None = None,
-    status: list[str] | None = Query(None),
-    venue_id: uuid.UUID | None = None,
-    salesperson_id: uuid.UUID | None = None,
-    date_from: date | None = None,
-    date_to: date | None = None,
+    body: LeadsExport, session: SessionDep, _: User = Depends(require_permission("export.run", "lead.view"))
 ) -> Response:
-    stmt = lead_service.list_query(
-        q=q,
-        status=status,
-        venue_id=venue_id,
-        opc=None,
-        salesperson_id=salesperson_id,
-        date_from=date_from,
-        date_to=date_to,
-        follow_up_due=False,
-    )
+    fmt = body.fmt
+    stmt = lead_service.list_query(**body.model_dump(include=set(LeadFilters.model_fields)))
     rows = [
         {
             "lead_number": x.lead_number,
@@ -120,23 +147,16 @@ async def export_leads(
         }
         for x in (await session.execute(stmt.limit(MAX_ROWS))).scalars()
     ]
-    _log(session, "leads", fmt, len(rows), dict(q=q, status=status, date_from=date_from, date_to=date_to))
+    _log(session, "leads", fmt, len(rows), _filters(body))
     return _render(rows, fmt, "leads")
 
 
-@router.get("/members")
+@router.post("/members")
 async def export_members(
-    session: SessionDep,
-    _: User = Depends(require_permission("export.run", "member.view")),
-    fmt: Fmt = "csv",
-    q: str | None = None,
-    status: list[str] | None = Query(None),
+    body: MembersExport, session: SessionDep, _: User = Depends(require_permission("export.run", "member.view"))
 ) -> Response:
-    stmt = select(Member).where(Member.deleted_at.is_(None))
-    if q:
-        stmt = stmt.where(member_search_clause(q))
-    if status:
-        stmt = stmt.where(Member.status.in_(status))
+    fmt = body.fmt
+    stmt = member_list_query(body)
     rows = []
     for m in (await session.execute(stmt.limit(MAX_ROWS))).scalars():
         a1 = m.applicants[0] if m.applicants else None
@@ -159,20 +179,16 @@ async def export_members(
                 **{f"cf_{k}": v for k, v in (m.custom_fields or {}).items()},
             }
         )
-    _log(session, "members", fmt, len(rows), dict(q=q, status=status))
+    _log(session, "members", fmt, len(rows), _filters(body))
     return _render(rows, fmt, "members")
 
 
-@router.get("/payments")
+@router.post("/payments")
 async def export_payments(
-    session: SessionDep,
-    _: User = Depends(require_permission("export.run", "finance.view")),
-    fmt: Fmt = "csv",
-    date_from: date | None = None,
-    date_to: date | None = None,
-    payment_type: str | None = None,
-    member_id: uuid.UUID | None = None,
+    body: PaymentsExport, session: SessionDep, _: User = Depends(require_permission("export.run", "finance.view"))
 ) -> Response:
+    fmt, date_from, date_to = body.fmt, body.date_from, body.date_to
+    payment_type, member_id = body.payment_type, body.member_id
     stmt = select(Payment, Member.membership_number).join(Member, Member.id == Payment.member_id)
     if date_from:
         stmt = stmt.where(Payment.payment_date >= date_from)
@@ -199,19 +215,17 @@ async def export_payments(
         }
         for p, num in (await session.execute(stmt.order_by(Payment.payment_date).limit(MAX_ROWS))).all()
     ]
-    _log(session, "payments", fmt, len(rows), dict(date_from=date_from, date_to=date_to, payment_type=payment_type))
+    _log(session, "payments", fmt, len(rows), _filters(body))
     return _render(rows, fmt, "payments")
 
 
-@router.get("/reservations")
+@router.post("/reservations")
 async def export_reservations(
+    body: ReservationsExport,
     session: SessionDep,
     _: User = Depends(require_permission("export.run", "reservation.view")),
-    fmt: Fmt = "csv",
-    status: list[str] | None = Query(None),
-    check_in_from: date | None = None,
-    check_in_to: date | None = None,
 ) -> Response:
+    fmt, status, check_in_from, check_in_to = body.fmt, body.status, body.check_in_from, body.check_in_to
     stmt = select(Reservation, Member.membership_number).join(Member, Member.id == Reservation.member_id)
     if status:
         stmt = stmt.where(Reservation.status.in_(status))
@@ -235,17 +249,17 @@ async def export_reservations(
         }
         for r, num in (await session.execute(stmt.limit(MAX_ROWS))).all()
     ]
-    _log(session, "reservations", fmt, len(rows), dict(status=status, check_in_from=check_in_from))
+    _log(session, "reservations", fmt, len(rows), _filters(body))
     return _render(rows, fmt, "reservations")
 
 
-@router.get("/entitlement")
+@router.post("/entitlement")
 async def export_entitlement(
+    body: EntitlementExport,
     session: SessionDep,
     _: User = Depends(require_permission("export.run", "entitlement.view")),
-    fmt: Fmt = "csv",
-    status: list[str] | None = Query(None),
 ) -> Response:
+    fmt, status = body.fmt, body.status
     stmt = select(Member).where(Member.deleted_at.is_(None))
     if status:
         stmt = stmt.where(Member.status.in_(status))
@@ -268,25 +282,20 @@ async def export_entitlement(
                     "remaining": v.remaining,
                 }
             )
-    _log(session, "entitlement", fmt, len(rows), dict(status=status))
+    _log(session, "entitlement", fmt, len(rows), _filters(body))
     return _render(rows, fmt, "entitlement")
 
 
-@router.get("/activity-log")
+@router.post("/activity-log")
 async def export_activity(
-    session: SessionDep,
-    user: User = Depends(require_permission("export.run")),
-    fmt: Fmt = "csv",
-    user_id: uuid.UUID | None = None,
-    date_from: date | None = None,
-    date_to: date | None = None,
-    action: list[str] | None = Query(None),
-    entity_type: str | None = None,
-    member_id: uuid.UUID | None = None,
+    body: ActivityExport, session: SessionDep, user: User = Depends(require_permission("export.run"))
 ) -> Response:
     if "auditlog.view" not in user.permission_codes():
         raise Forbidden("Permission auditlog.view is required", code="PermissionDenied")
-    q = activity_query(user_id, date_from, date_to, action, entity_type, None, member_id)
+    fmt = body.fmt
+    q = activity_query(
+        body.user_id, body.date_from, body.date_to, body.action, body.entity_type, body.entity_id, body.member_id
+    )
     rows = [
         {
             "seq": r.seq,
@@ -302,5 +311,5 @@ async def export_activity(
         }
         for r in (await session.execute(q.order_by("seq").limit(MAX_ROWS))).scalars()
     ]
-    _log(session, "activity_log", fmt, len(rows), dict(user_id=user_id, date_from=date_from, action=action))
+    _log(session, "activity_log", fmt, len(rows), _filters(body))
     return _render(rows, fmt, "activity-log")

@@ -1,16 +1,16 @@
 from typing import Any
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter
 
 from app.core.db import TransactionalRoute
 from app.core.deps import CurrentUser, SessionDep
+from app.core.schemas import SearchIn
 from app.search.service import global_search
 
 router = APIRouter(route_class=TransactionalRoute, tags=["search"])
 
 
-@router.get("/search")
-async def search(
-    user: CurrentUser, session: SessionDep, q: str = Query(min_length=1, max_length=100)
-) -> dict[str, list[dict[str, Any]]]:
-    return await global_search(session, q, user.permission_codes())
+@router.post("/search")
+async def search(body: SearchIn, user: CurrentUser, session: SessionDep) -> dict[str, list[dict[str, Any]]]:
+    """Global search. POST so what is typed (names, phone numbers) never appears in a URL (D-PRIV-2)."""
+    return await global_search(session, body.q, user.permission_codes())

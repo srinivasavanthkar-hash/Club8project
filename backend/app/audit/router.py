@@ -2,7 +2,8 @@ import uuid
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import String, and_, cast, or_, select
 
 from app.audit import service
@@ -11,7 +12,7 @@ from app.auth.models import User
 from app.core.db import TransactionalRoute
 from app.core.deps import SessionDep, require_permission
 from app.core.repository import paginate
-from app.core.schemas import Page, PageParams
+from app.core.schemas import Page, PageParams, StrList
 from app.core.timeutil import IST
 from app.members.models import Member
 
@@ -70,24 +71,35 @@ def activity_query(
     return q
 
 
-@router.get("", response_model=Page[dict[str, Any]])
-async def list_activity(
-    session: SessionDep,
-    _: User = Depends(require_permission("auditlog.view")),
-    params: PageParams = Depends(),
-    user_id: uuid.UUID | None = None,
-    date_from: date | None = None,
-    date_to: date | None = None,
-    action: list[str] | None = Query(None),
-    entity_type: str | None = None,
-    entity_id: str | None = None,
-    member_id: uuid.UUID | None = None,
+class ActivityFilters(BaseModel):
+    """Activity log list and export filters, in a POST body like every list (D-PRIV-2)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    user_id: uuid.UUID | None = None
+    date_from: date | None = None
+    date_to: date | None = None
+    action: StrList = None
+    entity_type: str | None = Field(None, max_length=60)
+    entity_id: str | None = Field(None, max_length=64)
+    member_id: uuid.UUID | None = None
+
+
+class ActivitySearch(ActivityFilters, PageParams):
+    pass
+
+
+@router.post("/search", response_model=Page[dict[str, Any]])
+async def search_activity(
+    body: ActivitySearch, session: SessionDep, _: User = Depends(require_permission("auditlog.view"))
 ) -> Page[dict[str, Any]]:
-    q = activity_query(user_id, date_from, date_to, action, entity_type, entity_id, member_id)
-    items, total = await paginate(
-        session, q, params, {"seq": ActivityLog.seq, "occurred_at": ActivityLog.occurred_at}, [ActivityLog.seq.desc()]
+    q = activity_query(
+        body.user_id, body.date_from, body.date_to, body.action, body.entity_type, body.entity_id, body.member_id
     )
-    return Page(items=[_out(i) for i in items], total=total, page=params.page, page_size=params.page_size)
+    items, total = await paginate(
+        session, q, body, {"seq": ActivityLog.seq, "occurred_at": ActivityLog.occurred_at}, [ActivityLog.seq.desc()]
+    )
+    return Page(items=[_out(i) for i in items], total=total, page=body.page, page_size=body.page_size)
 
 
 @router.post("/verify")

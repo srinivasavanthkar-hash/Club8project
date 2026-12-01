@@ -344,7 +344,7 @@ async def run_demo(c: Client, seed: int | None = None) -> dict[str, Any]:
 
     # ---- 8. Activity log for this member shows every step, incl. old/new values for an edit
     await c.login("demo.manager")
-    log = _ok(await c.get("/api/v1/activity-log", params={"member_id": mid, "page_size": 200}))
+    log = _ok(await c.post("/api/v1/activity-log/search", json={"member_id": mid, "page_size": 200}))
     actions = {i["action"] for i in log["items"]}
     for needed in (
         "INSERT",

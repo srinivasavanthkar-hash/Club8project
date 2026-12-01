@@ -10,8 +10,8 @@ import { PageSkeleton, TableSkeleton } from "@/components/crm/States";
 import { Table, Td, Th, THead, Tr } from "@/components/crm/Table";
 import { ChangeList } from "@/components/member/HistoryTab";
 import { ErrorText, useCan, useStaff } from "@/components/providers";
-import { Alert, Button, buttonClasses, Empty, Field, Input, Select } from "@/components/ui";
-import { api, qs, type Page } from "@/lib/api";
+import { Alert, Button, Empty, Field, Input, Select } from "@/components/ui";
+import { api, type Page } from "@/lib/api";
 import { formatDate, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { DateField } from "@/components/DateField";
@@ -25,7 +25,8 @@ function Activity() {
   const [f, setF] = useState({ user_id: "", date_from: "", date_to: "", action: "", entity_type: "", member_id: sp.get("member_id") ?? "" });
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<Set<number>>(new Set());
-  const { data, isLoading } = useQuery({ queryKey: ["activity", f, page], queryFn: () => api.get<Page<Row>>("/activity-log", { ...f, page, page_size: 50 }) });
+  const { data, isLoading } = useQuery({ queryKey: ["activity", f, page], queryFn: () => api.search<Page<Row>>("/activity-log/search", { ...f, page, page_size: 50 }) });
+  const exportXlsx = useMutation({ mutationFn: () => api.download("/exports/activity-log", { ...f, fmt: "xlsx" }) });
   const verify = useMutation({ mutationFn: () => api.post<{ ok: boolean; checked: number; message: string; first_broken_seq: number | null }>("/activity-log/verify") });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => { setF({ ...f, [k]: e.target.value }); setPage(1); };
   const toggle = (seq: number) => setOpen((s) => { const n = new Set(s); if (n.has(seq)) n.delete(seq); else n.add(seq); return n; });
@@ -45,12 +46,13 @@ function Activity() {
         actions={
           <>
             {can("auditlog.verify") && <Button variant="outline" onClick={() => verify.mutate()} disabled={verify.isPending}><ShieldCheck aria-hidden />{verify.isPending ? "Verifying…" : "Verify integrity"}</Button>}
-            {can("export.run") && <a className={buttonClasses({ variant: "outline" })} href={`/api/v1/exports/activity-log?${qs({ ...f, fmt: "xlsx" })}`}><Download aria-hidden />Export Excel</a>}
+            {can("export.run") && <Button variant="outline" onClick={() => exportXlsx.mutate()} disabled={exportXlsx.isPending}><Download aria-hidden />{exportXlsx.isPending ? "Exporting…" : "Export Excel"}</Button>}
           </>
         }
       />
       {verify.data && <Alert kind={verify.data.ok ? "success" : "error"}>{verify.data.ok ? `Hash chain intact (${verify.data.checked} entries).` : `Tampering detected at entry #${verify.data.first_broken_seq}: ${verify.data.message}`}</Alert>}
       <ErrorText error={verify.error} />
+      <ErrorText error={exportXlsx.error} />
       <FilterBar
         activeCount={active}
         search={<Field label="Action" htmlFor="aa"><Input id="aa" data-list-filter value={f.action} onChange={set("action")} placeholder="e.g. PAYMENT" className="font-mono" /></Field>}

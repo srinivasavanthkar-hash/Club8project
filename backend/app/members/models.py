@@ -126,9 +126,13 @@ class MemberApplicant(Base, UUIDPk, Timestamps, Versioned):
     )
 
 
+AADHAAR_MASKED_ONLY_SQL = "id_type <> 'AADHAAR' OR (value_encrypted IS NULL AND lookup_hash IS NULL)"
+
+
 class ApplicantKyc(Base, UUIDPk, Timestamps, Versioned, SoftDelete):
     """One row per ID. Sensitive numbers are envelope-encrypted; `masked` is safe to display.
-    `lookup_hash` (HMAC) allows duplicate checks on PAN without decrypting."""
+    `lookup_hash` (HMAC) allows duplicate checks on PAN without decrypting.
+    Aadhaar is masked only: no ciphertext and no hash, enforced by the `aadhaar_masked_only` CHECK (D-PRIV-1)."""
 
     __tablename__ = "applicant_kyc"
     applicant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("member_applicants.id"), index=True)
@@ -140,7 +144,10 @@ class ApplicantKyc(Base, UUIDPk, Timestamps, Versioned, SoftDelete):
     document_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("documents.id", use_alter=True))
     applicant: Mapped[MemberApplicant] = relationship()
 
-    __table_args__ = (CheckConstraint("id_type in ('AADHAAR','PAN','DL','PASSPORT','VOTER_ID')", name="id_type"),)
+    __table_args__ = (
+        CheckConstraint("id_type in ('AADHAAR','PAN','DL','PASSPORT','VOTER_ID')", name="id_type"),
+        CheckConstraint(AADHAAR_MASKED_ONLY_SQL, name="aadhaar_masked_only"),
+    )
 
 
 class JoiningOffer(Base, UUIDPk, Timestamps, Versioned):

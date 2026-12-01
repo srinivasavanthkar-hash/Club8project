@@ -56,7 +56,7 @@ erDiagram
 | Users and access | `users`, `roles`, `permissions`, `user_roles`, `role_permissions`, `refresh_tokens` |
 | Companies and catalogue | `companies`, `membership_number_series` (prefix + counter per company, optionally per sales venue and/or property; D-MN-1), `products`, `product_custom_fields`, `joining_offer_types` |
 | Leads | `leads`, `lead_notes`, `lead_status_history` |
-| Members | `members` (incl. `custom_fields` JSONB; `number_series_id`, optional `venue_id` and `home_property_id`), `member_applicants`, `applicant_kyc`, `joining_offers`, `member_status_history` |
+| Members | `members` (incl. `custom_fields` JSONB; `number_series_id`, optional `venue_id` and `home_property_id`), `member_applicants`, `applicant_kyc` (Aadhaar rows: `masked` and `document_id` only; CHECK `aadhaar_masked_only` refuses `value_encrypted` or `lookup_hash` on them, D-PRIV-1), `joining_offers`, `member_status_history` |
 | Finance | `payment_schedules`, `schedule_instalments`, `payments`, `payment_allocations`, `receipts`, `asf_charges`, `reservation_asf_links`, `default_notices` |
 | Reservations and entitlement | `reservations`, `reservation_status_history`, `reservation_date_versions`, `entitlement_years`, `entitlement_ledger`, `reservation_deductions` |
 | Correspondence | `email_threads`, `emails`, `email_recipients`, `calls`, `documents`, `document_links`, `letter_templates` |

@@ -53,6 +53,15 @@ export function totp(secret: string): string {
   return String((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).padStart(6, "0");
 }
 
+/** A list search through the API as the signed-in page (POST with the CSRF header; filters in the body, never in the
+ * URL, as the app does: docs/DECISIONS.md D-PRIV-2). */
+export async function apiSearch<T>(page: Page, path: string, body: Record<string, unknown> = {}): Promise<T> {
+  const csrf = (await page.context().cookies()).find((c) => c.name === "crm_csrf")?.value ?? "";
+  const r = await page.request.post(`/api/v1${path}`, { headers: { "X-CSRF-Token": csrf }, data: body });
+  if (!r.ok()) throw new Error(`POST ${path} -> ${r.status()}: ${await r.text()}`);
+  return (await r.json()) as T;
+}
+
 /** Sign in through the form; answers the 2FA step for users in DEMO_TOTP (or with `totpSecret`). Waits until the
  * browser has left /login (dashboard or a forced account step). `beforeCode` runs on the 2FA step (screenshots). */
 export async function signIn(

@@ -34,7 +34,7 @@ function MemberRecord({ id }: { id: string }) {
   // Same query as the Reservations tab: gives the tab its count.
   const reservations = useQuery({
     queryKey: ["reservations", id],
-    queryFn: () => api.get<Page<Reservation>>("/reservations", { member_id: id, page_size: 100 }),
+    queryFn: () => api.search<Page<Reservation>>("/reservations/search", { member_id: id, page_size: 100 }),
     enabled: can("reservation.view"),
   });
   const docs = useQuery({ queryKey: ["docs", id], queryFn: () => api.get<unknown[]>(`/members/${id}/documents`), enabled: can("correspondence.view") });

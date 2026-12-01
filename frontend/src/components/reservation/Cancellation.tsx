@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { DateField } from "@/components/DateField";
 
-/** GET /reservations/{id}/cancellation-terms: what cancelling would do (nothing is changed). */
+/** POST /reservations/{id}/cancellation-terms: what cancelling would do (nothing is changed). */
 export type CancellationTerms = {
   confirmed: boolean;
   request: { ref: string; kind: "email" | "document"; received_on: string; label: string } | null;

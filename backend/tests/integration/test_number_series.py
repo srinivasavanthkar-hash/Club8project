@@ -98,12 +98,12 @@ async def test_typed_number_part_and_duplicates_within_a_series(api: Any) -> Non
     assert ok(await api.post("/api/v1/members", json=other), 201)["membership_number"] == "MSMC8-654"
 
     # search: the number part finds both; the full number (any prefix, any case) finds one
-    res = ok(await api.get("/api/v1/search", params={"q": "654"}))
+    res = ok(await api.post("/api/v1/search", json={"q": "654"}))
     found = {x["membership_number"] for x in res["members"]}
     assert {"MSMBL-654", "MSMC8-654"} <= found
-    res = ok(await api.get("/api/v1/search", params={"q": "msmbl-654"}))
+    res = ok(await api.post("/api/v1/search", json={"q": "msmbl-654"}))
     assert [x["membership_number"] for x in res["members"]] == ["MSMBL-654"]
-    listed = ok(await api.get("/api/v1/members", params={"q": "MSMBL-654"}))
+    listed = ok(await api.post("/api/v1/members/search", json={"q": "MSMBL-654"}))
     assert [x["membership_number"] for x in listed["items"]] == ["MSMBL-654"]
 
 
@@ -150,7 +150,7 @@ async def test_admin_series_checks_in_plain_language(api: Any) -> None:
     ok(await api.patch(f"{url}/{created['id']}", json={"next_number": 11, "notes": "Skip ten."}))
 
     # changes are in the activity log
-    log = ok(await api.get("/api/v1/activity-log", params={"entity_type": "membership_number_series"}))
+    log = ok(await api.post("/api/v1/activity-log/search", json={"entity_type": "membership_number_series"}))
     refs = {x.get("entity_ref") for x in log["items"]}
     assert "AB" in refs
 

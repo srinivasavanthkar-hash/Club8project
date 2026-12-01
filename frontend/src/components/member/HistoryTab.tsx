@@ -72,7 +72,7 @@ export function HistoryTab({ member }: { member: Member }) {
   const versions = useQuery({ queryKey: ["history", member.id], queryFn: () => api.get<Version[]>(`/members/${member.id}/history`) });
   const trail = useQuery({
     queryKey: ["trail", member.id],
-    queryFn: () => api.get<Page<Activity>>("/activity-log", { member_id: member.id, page_size: 200 }),
+    queryFn: () => api.search<Page<Activity>>("/activity-log/search", { member_id: member.id, page_size: 200 }),
     enabled: can("auditlog.view"),
   });
   return (

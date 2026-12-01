@@ -181,7 +181,7 @@ export function ReservationsTab({ member }: { member: Member }) {
   const qc = useQueryClient();
   const can = useCan();
   const [showForm, setShowForm] = useState(false);
-  const list = useQuery({ queryKey: ["reservations", member.id], queryFn: () => api.get<Page<Reservation>>("/reservations", { member_id: member.id, page_size: 100 }) });
+  const list = useQuery({ queryKey: ["reservations", member.id], queryFn: () => api.search<Page<Reservation>>("/reservations/search", { member_id: member.id, page_size: 100 }) });
   const canCreate = can("reservation.create") && member.status === "ACTIVE";
   return (
     <div className="flex flex-col gap-4 pt-1">

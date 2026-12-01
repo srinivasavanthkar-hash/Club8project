@@ -61,13 +61,13 @@ export default function LeadsPage() {
   const params = { ...s.filters, follow_up_due: s.filters.follow_up_due || undefined };
   const { data, isLoading } = useQuery({
     queryKey: ["leads", s.filters, s.page, s.sort],
-    queryFn: () => api.get<Page<Lead>>("/leads", { ...params, page: s.page, page_size: 25, sort: s.sort }),
+    queryFn: () => api.search<Page<Lead>>("/leads/search", { ...params, page: s.page, page_size: 25, sort: s.sort }),
   });
   // Status chip counts: same filters, one status each (page_size 1, only `total` is used).
   const counts = useQueries({
     queries: STATUSES.map((st) => ({
       queryKey: ["leads-count", { ...s.filters, status: st }],
-      queryFn: () => api.get<Page<Lead>>("/leads", { ...params, status: st, page: 1, page_size: 1 }),
+      queryFn: () => api.search<Page<Lead>>("/leads/search", { ...params, status: st, page: 1, page_size: 1 }),
       staleTime: 30_000,
     })),
   });
