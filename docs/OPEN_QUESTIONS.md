@@ -51,3 +51,11 @@ None of these block delivery. The current default is in brackets and is configur
 54. **Own records and teams.** Should sales staff and relationship managers see only their own members and leads, and team managers only their team's? *[All records; switchable per role in Admin → Users & roles → "Who sees which records". A team is the user plus everyone who reports to them, set with "Reports to" on each user. D-ACC-1]*
 55. **Club8-only or K8-only staff.** Do some staff work only for Club8 or only for K8, and should they see only that company? *[All staff see both companies; a role can be set to "Own company only" and each user linked to their companies. New leads now record the company being offered. D-ACC-1]*
 56. **Full exports.** Who may export the full member and payment lists? *[ADMIN and MANAGEMENT (`export.all`); others export within their record access. D-ACC-1]*
+
+## Club8's member export (added 02-12-2026)
+A sample of Club8's member export for one location (prefix C8MTHN, one sheet of members with monthly payment columns) has been received; a fictitious copy with the same layout is `samples/import/FICTITIOUS_C8MTHN_members_sample.xlsx`. It raised these questions:
+
+57. **Last Year.** Last Year is usually First Year + tenure − 1, but many 1- and 3-year memberships end one or two years later. What is the rule, and which value is right when they differ? *[Imported as given, with a warning on each row where it differs]*
+58. **Unit type.** The export has no unit type column. Where is each member's unit type recorded? *[A default chosen in the import's mapping step, with a warning on each row]*
+59. **Other locations.** Do the other locations' exports use the same layout (same columns, one sheet per location)?
+60. **ASF payments and past bookings.** The export has no ASF payments, nights used or reservations. Where are they kept, and can they be exported for the import?

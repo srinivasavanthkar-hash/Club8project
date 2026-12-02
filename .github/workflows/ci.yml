@@ -110,8 +110,8 @@ jobs:
     env: { CRM_FIXED_TODAY: "2026-11-16", E2E_TODAY: "2026-11-16" }
     steps:
       - uses: actions/checkout@v4
-      - name: Start the full stack (docker compose)
-        run: docker compose up -d --build --wait postgres redis azurite mailpit && docker compose up -d --build api web worker
+      - name: Start the full stack (docker compose; one retry with the container logs)
+        run: bash scripts/ci-stack-up.sh
         env: { CRM_E2E_TARGET: "true" } # throwaway stack: the data-writing specs may run
       - name: Seed demo master data + users (fictitious)
         run: bash scripts/seed-demo.sh --no-scenario
