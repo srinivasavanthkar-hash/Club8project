@@ -44,6 +44,7 @@ PERMISSIONS: dict[str, str] = {
     "auditlog.verify": "Verify activity log integrity",
     "export.run": "Run exports",
     "export.all": "Export all records, beyond the role's record scope",
+    "report.view": "View reports and the dashboard's Performance area (within the role's record scope)",
     "admin.users": "Manage users",
     "user.reset_password": "Reset another user's password (system-generated temporary password)",
     "user.reset_2fa": "Reset another user's two-step verification",
@@ -101,6 +102,7 @@ ROLE_DEFAULTS: dict[str, tuple[str, set[str]]] = {
             "correspondence.create",
             "letter.generate",
             "export.run",
+            "report.view",
         },
     ),
     "RESERVATIONS": (

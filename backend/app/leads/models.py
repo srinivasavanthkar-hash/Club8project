@@ -41,6 +41,7 @@ class Lead(Base, UUIDPk, Timestamps, Versioned, SoftDelete):
         # trigram GIN index on name_norm is created in the migration (needs pg_trgm)
         Index("ix_leads_mobile", "mobile"),
         Index("ix_leads_email", "email"),
+        Index("ix_leads_entry_date", "entry_date"),  # lead conversion in the Sales performance report
     )
 
 

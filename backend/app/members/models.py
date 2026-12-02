@@ -98,6 +98,8 @@ class Member(Base, UUIDPk, Timestamps, Versioned, SoftDelete):
         CheckConstraint("nights_per_year > 0", name="nights_pos"),
         CheckConstraint("balance_mode in ('NONE','EMI','OTHER')", name="balance_mode"),
         Index("ix_members_custom_fields", "custom_fields", postgresql_using="gin"),
+        Index("ix_members_purchase_date", "purchase_date"),  # Sales performance report
+        Index("ix_members_company_id", "company_id"),
     )
 
 
@@ -171,3 +173,4 @@ class MemberStatusHistory(Base, UUIDPk):
     changed_at: Mapped[datetime] = mapped_column(default=utcnow)
     changed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     reason: Mapped[str | None] = mapped_column(String(500))
+    __table_args__ = (Index("ix_member_status_history_to_changed", "to_status", "changed_at"),)  # terminations

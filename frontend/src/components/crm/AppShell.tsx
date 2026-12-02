@@ -1,7 +1,7 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  CalendarCheck, ChevronsLeft, ChevronsRight, Download, IdCard, KeyRound, LayoutDashboard, LogOut, Menu, ScrollText, Settings,
+  BarChart3, CalendarCheck, ChevronsLeft, ChevronsRight, Download, IdCard, KeyRound, LayoutDashboard, LogOut, Menu, ScrollText, Settings,
   ShieldCheck, UserPlus, Wallet, X,
 } from "lucide-react";
 import Link from "next/link";
@@ -32,6 +32,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
     items: [
       { href: "/reservations", label: "Reservations", perm: "reservation.view", icon: CalendarCheck },
       { href: "/finance", label: "Finance", perm: "finance.view", icon: Wallet },
+      { href: "/reports", label: "Reports", perm: "report.view", icon: BarChart3 },
     ],
   },
   {

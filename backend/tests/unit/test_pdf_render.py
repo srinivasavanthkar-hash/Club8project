@@ -103,6 +103,35 @@ def test_each_document_renders_with_logo_rupee_and_labels(name: str) -> None:
         assert raw not in text, f"raw code {raw!r} in the {name} PDF"
 
 
+def test_report_pdf_renders_with_letterhead_and_per_currency_totals() -> None:
+    """A report exported to PDF (A4 landscape): the company's logo, ₹ with Indian grouping, one total per currency."""
+    from datetime import date
+
+    from app.reports.model import Col, Report, Section
+    from app.reports.render import to_html
+
+    cols = [Col("payment_type", "Payment type"), Col("count", "Payments", "int"), Col("total", "Total", "money")]
+    rows = [
+        {"payment_type": "Down payment", "currency": "INR", "count": 2, "total": Decimal("255000.00")},
+        {"payment_type": "Down payment", "currency": "USD", "count": 1, "total": Decimal("2550.00")},
+    ]
+    totals = [
+        {"payment_type": "Total (INR)", "currency": "INR", "count": 2, "total": Decimal("255000.00")},
+        {"payment_type": "Total (USD)", "currency": "USD", "count": 1, "total": Decimal("2550.00")},
+    ]
+    report = Report("collections", "Collections", "Nov 2026", date(2026, 11, 1), date(2026, 11, 30),
+                    date(2026, 11, 16), ["Company: Example Holidays"], [Section("by_type", "By payment type", cols,
+                                                                                    rows, totals)])  # fmt: skip
+    company = _ctx("RECEIPT")["company"]
+    text, images = _read(pdf.html_to_pdf(to_html(report, company)))
+    assert images >= 1, "the brand logo must be embedded"
+    for snippet in ("Collections", "Nov 2026", "01-11-2026 to 30-11-2026", "Total (INR)", "₹2,55,000.00",
+                    "Total (USD)", "USD 2,550.00", "Example Leisure LLP"):  # fmt: skip
+        assert snippet in text, f"{snippet!r} missing from the report PDF"
+    plain, plain_images = _read(pdf.html_to_pdf(to_html(report, None)))
+    assert plain_images == 0 and "Club8 CRM report" in plain and "Example Leisure LLP" not in plain
+
+
 def test_other_currencies_are_shown_by_code_never_as_rupees() -> None:
     ctx = _ctx(
         "RECEIPT",

@@ -246,6 +246,12 @@ Breakpoints: mobile < 640, tablet 640–1024, desktop > 1024 (tested at 390, 768
 ## 8. Generated PDFs
 `backend/app/correspondence/letters.py` (`LETTER_CSS`) wraps every editable letter template. The page is A4 with print-safe black text. The letterhead comes from the **record's company** (logo, legal entity, address, colours; see 2.1a). Headings use the company's primary colour, with a thin rule in its accent. Amount tables are clean and right-aligned, with a bold total and the GST row separate. Receipt, membership and reservation numbers and dates are monospace (`.ref`). The Default Notice uses black headings only.
 
+### 8a. Report PDFs
+`backend/app/reports/render.py` uses the same letterhead on A4 landscape, 8.5 pt tables with a shaded header row, right-aligned figures, bold per-currency totals and a footer with the report, period and time created. A report covering both companies gets a plain black "Club8 CRM report" header instead of either brand's letterhead.
+
+### 8b. Charts
+Recharts (dashboard Performance area). Colours are the `--viz-1…5` tokens in fixed order (Club8 blue, Club8 orange, Club8 cyan, K8 gold, violet), never cycled; single-series charts use `--viz-1`. Grid, axis text, hover cursor and the surface gap between stacked segments use `--viz-grid`, `--viz-axis`, `--viz-cursor`, `--viz-surface`. One y-axis per chart; 3 px rounded bar tops; 2 px lines with 4 px points; axis labels in Indian units (₹1.5L, ₹2Cr). Every chart: a legend (several series) or a title naming its one series, a hover tooltip with exact amounts, **Show as table**, and a link to its report. D-REP-2.
+
 ## 9. Do and don't
 - **Do** use `<StatusBadge>` for every status, `<Money>`/`formatMoney` for every amount, and `formatDate`/`formatDateTime` for every date.
 - **Do** keep primary actions in `primary`, one per area.

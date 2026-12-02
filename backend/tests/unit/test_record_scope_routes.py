@@ -61,6 +61,7 @@ NOT_RECORD_DATA = {
     "GET /api/v1/leads/default-company": "the user's (or salesperson's) own company links",
     "GET /api/v1/ui-settings": "settings",
     "GET /api/v1/meta": "version and business date",
+    "GET /api/v1/reports": "the list of reports and period choices",
     # creating a record reads none; its duplicate warning hides matches outside the scope (duplicates.enforce)
     "POST /api/v1/leads": "creates a record; duplicate warnings are scoped in duplicates.enforce",
     "POST /api/v1/members": "creates a record; duplicate warnings are scoped in duplicates.enforce",

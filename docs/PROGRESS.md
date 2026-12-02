@@ -131,6 +131,19 @@ Still outside this repository: `docs/BUILD_PROMPT.md` Section 3.1 (the file was 
 | e2e stack start-up retry | ✓ | `scripts/ci-stack-up.sh`: on a failed start the e2e job prints the container status and logs, stops the stack and tries once more; a second failure fails the step with the logs (agreed 02-12-2026 after two such failures) |
 | Club8's member export | ✓ | Fictitious copy of one location's layout in `samples/import/`; its questions are OPEN_QUESTIONS 57–60 |
 
+## Phase 4a: reports (branch `feature/reports`, 02-12-2026)
+Phase 4 is delivered as two branches, reports first (agreed 02-12-2026): `feature/reports`, then `feature/import`.
+
+| Item | Done | Notes |
+|---|---|---|
+| Reports section | ✓ | Six reports (B1) with period presets on the financial year, company / RM / TM / currency filters, per-currency totals, member and reservation links. D-REP-1 |
+| Exports | ✓ | Excel (amounts as numbers, Indian grouping for INR) and branded PDF (A4 landscape; plain header when both companies are in it); logged with filters, period, rows and scope |
+| Record access | ✓ | Every report, export and the dashboard figures through the Phase 3 rule; `report.view` for ADMIN, MANAGEMENT, FINANCE (migration 0013) |
+| Dashboard Performance | ✓ | Headline figures vs the previous period (▲/▼ %), Monthly / Half-yearly / Yearly; collections (stacked by payment group), new memberships, outstanding ASF by age, overdue EMIs trend; table view and report link on each. D-REP-2 |
+| Indexes and query plans | ✓ | Migration 0013 (also declared on the models). `docs/REPORT_QUERY_PLANS.md` on 50,000 fictitious members (throwaway container): Pending and overdue payments 2.3 s (was 5.3 s before its totals and subtotals became one GROUPING SETS query), Collections 0.7 s |
+| Tests | ✓ | `test_reports.py`: hand-computed totals for each report on a fictitious dataset, matched against the members' Finance and ASF tabs; past-period "owed then" figures; scope; permission; export log; letterhead choice. Period presets (unit). Report PDF through the real engine |
+| OPEN_QUESTIONS 35–46 | ✓ | Added under "New features (added 17-11-2026)" with current defaults |
+
 ## CI incidents
 | Date | What happened | Fix |
 |---|---|---|

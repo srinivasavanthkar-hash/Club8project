@@ -41,6 +41,7 @@ class EntitlementLedger(Base, UUIDPk):
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     __table_args__ = (
         Index("ix_ent_ledger_bucket", "member_id", "origin_year"),
+        Index("ix_ent_ledger_created_at", "created_at"),  # Nights report: movements in a period
         CheckConstraint("delta <> 0", name="delta_nonzero"),
     )
 

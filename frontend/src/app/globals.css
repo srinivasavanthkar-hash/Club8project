@@ -80,6 +80,21 @@
     --font-size-2xl: 1.5rem;    /* 24 */
     --font-size-3xl: 1.875rem;  /* 30 */
 
+    /* Charts (docs/DESIGN_SYSTEM.md "Charts"). Categorical order is fixed, never cycled: Club8 blue, Club8 orange,
+     * Club8 cyan, K8 gold, violet. Checked with the data-viz palette validator: colour-blind separation and the
+     * normal-vision floor pass; orange and gold are below 3:1 on white, so every chart has a legend, values in its
+     * tooltip and a table view. Single-series charts use --viz-1. */
+    --viz-1: #1E5AA8;
+    --viz-2: #EF7F1B;
+    --viz-3: #029ADB;
+    --viz-4: #BC9C23;
+    --viz-5: #7A5AC8;
+    --viz-grid: hsl(var(--border));
+    --viz-axis: hsl(var(--text-muted));
+    --viz-cursor: hsl(var(--surface-sunken));
+    --viz-crosshair: hsl(var(--border-strong));
+    --viz-surface: hsl(var(--surface));
+
     --sidebar-width: 15rem;
     --topbar-height: 3.5rem;
   }

@@ -66,6 +66,9 @@ erDiagram
 | Audit | `activity_log` (hash-chained, append-only), `record_versions` (append-only) |
 | Master data | `resort_categories`, `seasons`, `season_calendar`, `unit_types`, `asf_rates`, `tax_rates`, `deduction_matrix`, `cancellation_tiers`, `payment_types`, `payment_methods`, `currencies`, `document_types`, `destinations`, `properties`, `reasons`, `venues`, `lead_sources`, `holiday_calendar`, `status_definitions`, `system_settings`, `saved_searches`, `number_sequences` |
 
+## Indexes for reports (migration 0013, D-REP-1)
+`asf_charges (raised_on) WHERE status='RAISED'`, `schedule_instalments (due_date) WHERE amount_paid < amount_due`, `members (purchase_date)`, `members (company_id)`, `leads (entry_date)`, `entitlement_ledger (created_at)`, `default_notices (issued_on)`, `member_status_history (to_status, changed_at)`, `reservation_status_history (to_status, changed_at)`. Reports add no tables: they read the tables above.
+
 ## Key invariants (enforced in the database)
 * `members.total_price = purchase_price + admin_fees`; `balance = total_price − down_payment_amount`.
 * `payments.total_amount = base_amount + gst_amount`; `card_last4 ~ '^[0-9]{4}$'`; a NORMAL entry is positive.

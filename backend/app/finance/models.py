@@ -40,6 +40,8 @@ class ScheduleInstalment(Base, UUIDPk, Timestamps, Versioned):
         CheckConstraint("amount_due > 0", name="due_pos"),
         CheckConstraint("amount_paid >= 0", name="paid_nonneg"),
         Index("uq_instalment_number", "schedule_id", "number", unique=True),
+        # Pending and overdue payments report, overdue figures: instalments not fully paid, by due date
+        Index("ix_instalments_unpaid_due", "due_date", postgresql_where=text("amount_paid < amount_due")),
     )
 
 
@@ -109,7 +111,11 @@ class AsfCharge(Base, UUIDPk, Timestamps, Versioned):
     # WITHDRAWN (D-33): unpaid, and its only booking was cancelled or declined. A later booking re-raises this row.
     withdrawn_on: Mapped[date | None] = mapped_column()
     withdrawn_reason: Mapped[str | None] = mapped_column(String(300))
-    __table_args__ = (Index("uq_asf_member_year", "member_id", "membership_year", unique=True),)
+    __table_args__ = (
+        Index("uq_asf_member_year", "member_id", "membership_year", unique=True),
+        # Outstanding ASF report: unpaid charges by date raised
+        Index("ix_asf_charges_open_raised_on", "raised_on", postgresql_where=text("status = 'RAISED'")),
+    )
 
 
 class ReservationAsfLink(Base, UUIDPk):
@@ -139,4 +145,7 @@ class DefaultNotice(Base, UUIDPk, Timestamps, Versioned):
     status: Mapped[str] = mapped_column(String(12), default="OPEN")  # OPEN | CURED | TERMINATED
     document_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("documents.id", use_alter=True))
     resolved_at: Mapped[datetime | None] = mapped_column()
-    __table_args__ = (Index("uq_open_notice", "member_id", unique=True, postgresql_where=text("status = 'OPEN'")),)
+    __table_args__ = (
+        Index("uq_open_notice", "member_id", unique=True, postgresql_where=text("status = 'OPEN'")),
+        Index("ix_default_notices_issued_on", "issued_on"),
+    )

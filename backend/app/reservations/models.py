@@ -3,7 +3,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import CheckConstraint, ForeignKey, Integer, Numeric, SmallInteger, String, Text
+from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, Numeric, SmallInteger, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -68,6 +68,7 @@ class ReservationStatusHistory(Base, UUIDPk):
     reason_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("reasons.id"))
     reason_text: Mapped[str | None] = mapped_column(String(1000))
     override: Mapped[bool] = mapped_column(default=False)
+    __table_args__ = (Index("ix_res_status_history_to_changed", "to_status", "changed_at"),)  # cancellations
 
 
 class ReservationDateVersion(Base, UUIDPk):
