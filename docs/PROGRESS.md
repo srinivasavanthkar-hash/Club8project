@@ -112,7 +112,7 @@ Still outside this repository: `docs/BUILD_PROMPT.md` Section 3.1 (the file was 
 ## Next phase, Phase 3: record-level access (branch `feature/record-access`, 01-12-2026)
 | Item | Done | Notes |
 |---|---|---|
-| Scope per role | ✓ | All records / Own company only / Own team / Own records only; widest of a user's roles; every role defaults to All records (OPEN_QUESTIONS 54–56). Admin → Users & roles → "Who sees which records", with a logged reason. D-ACC-1 |
+| Scope per role | ✓ | All records / Own company only / Own team / Own records only; widest of a user's roles; Own team includes members whose team manager is anyone in the chain, and leads count by salesperson or creator (02-12-2026, as agreed); every role defaults to All records (OPEN_QUESTIONS 54–56). Admin → Users & roles → "Who sees which records", with a logged reason. D-ACC-1 |
 | One rule everywhere | ✓ | `app/core/scope.py`: lists, global search, dashboard, follow-ups, finance totals and dashboard, every member page and tab, records by id (payment, instalment, reservation, KYC, email, call, document), generic history, exports. "Not found" outside the scope. Route test fails on any route that touches records without it |
 | Reports to and companies | ✓ | Per user (Admin → Team…); a loop is refused with a plain message; warning when an "Own company only" user has no company |
 | Company on leads | ✓ | Required for new leads (pre-filled from the salesperson's or user's only company, also at save time), never cleared; older leads: salesperson, their managers and All-records users only; Admin "Leads without a company" and "Set company" on the lead |

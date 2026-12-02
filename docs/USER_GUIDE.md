@@ -97,9 +97,9 @@ reported under the box and is not saved.
     ("X already reports to Y…"). The companies are used by "Own company only" and to fill in the company of their new
     leads. Give a reason; it is logged.
   * **Who sees which records** (one setting per role): **All records**; **Own company only** (members and leads of
-    the user's companies); **Own team** (their own records, those of everyone who reports to them, directly or not,
-    and members whose team manager they are); **Own records only** (members they manage as relationship manager and
-    leads where they are the salesperson). Someone with several roles gets the widest. Anything outside it is
+    the user's companies); **Own team** (their own records and those of everyone who reports to them, directly or
+    not, including members whose team manager is any of them); **Own records only** (members they manage as
+    relationship manager, and leads where they are the salesperson or which they entered). Someone with several roles gets the widest. Anything outside it is
     reported as "not found" everywhere: lists, search, the dashboard, a member's tabs, exports and direct links. Every
     role is on **All records** until Club8 decides (open questions 54–56). `auditlog.view` and `export.all` reach
     every record, so they are kept for "All records" roles: Admin refuses them for a narrower role, and refuses to

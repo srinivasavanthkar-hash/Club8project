@@ -58,8 +58,9 @@ export function RecordScopeCard({ roles }: { roles: RoleRow[] }) {
           </tbody>
         </Table>
         <p className="text-sm text-fg-subtle">
-          Own company only: the companies linked to the user. Own team: the user&apos;s records, those of everyone who reports to them
-          (directly or not), and members whose team manager they are. Own records only: members they manage and leads they sell to.
+          Own company only: the companies linked to the user. Own team: the user&apos;s records and those of everyone who reports to them
+          (directly or not), including members whose team manager is any of them. Own records only: members they manage, and leads
+          they sell to or entered.
           {" "}{scopes.data.all_records_only.join(" and ")} stay with &quot;All records&quot; roles: they reach every record.
         </p>
       </div>

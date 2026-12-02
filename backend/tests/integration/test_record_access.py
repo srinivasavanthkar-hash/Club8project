@@ -7,8 +7,11 @@ K8-only user ("Own company only"); a company-scoped user with no company; and an
     mB  Club8, RM rm2
     mC  K8,    RM outsider
     mD  Club8, RM outsider, team manager = manager
+    mE  Club8, RM outsider, team manager = rm1 (one level below the manager)
+    mF  Club8, RM outsider, team manager = rm2 (two levels below)
 
-Leads: lA (Club8, rm1), lB (K8, rm2), lN (no company, rm2: an older lead), lO (Club8, outsider).
+Leads: lA (Club8, rm1), lB (K8, rm2), lN (no company, rm2: an older lead), lO (Club8, outsider), lC (Club8, no
+salesperson, entered by rm2).
 
 Every user must see exactly the right members and leads across the lists, global search, every member page and tab,
 records opened by id, the dashboard and exports, and get "not found" for the rest.
@@ -130,6 +133,8 @@ async def world(api: Any, engine: AsyncEngine) -> dict[str, Any]:
         ("mB", {"relationship_manager_id": u["rm2"]}),
         ("mC", {"relationship_manager_id": u["outsider"], "company_id": k8}),
         ("mD", {"relationship_manager_id": u["outsider"], "team_manager_id": u["manager"]}),
+        ("mE", {"relationship_manager_id": u["outsider"], "team_manager_id": u["rm1"]}),
+        ("mF", {"relationship_manager_id": u["outsider"], "team_manager_id": u["rm2"]}),
     ):
         members[key] = ok(await api.post("/api/v1/members", json=await member(key, **over)), 201)
 
@@ -147,6 +152,10 @@ async def world(api: Any, engine: AsyncEngine) -> dict[str, Any]:
         )
     async with engine.begin() as c:  # lN is an older lead, saved before a company was required
         await c.execute(text("UPDATE leads SET company_id = NULL WHERE id = :i"), {"i": leads["lN"]["id"]})
+    await api.login(names["rm2"], PW)  # lC: entered by rm2, no salesperson assigned yet
+    body = {"prospect_name": f"Scope {tag} lC", "mobile": f"98{uuid.uuid4().int % 10**8:08d}", "company_id": club8}
+    leads["lC"] = ok(await api.post("/api/v1/leads", json=body), 201)
+    assert leads["lC"]["salesperson_id"] is None
 
     # mA's records opened by their own id
     await api.login("demo.manager")
@@ -175,13 +184,15 @@ async def world(api: Any, engine: AsyncEngine) -> dict[str, Any]:
 
 
 EXPECTED = {
-    "rm1": ({"mA"}, {"lA"}),
-    "rm2": ({"mB"}, {"lB", "lN"}),  # lN has no company: its salesperson still sees it
-    "manager": ({"mA", "mB", "mD"}, {"lA", "lB", "lN"}),  # rm1, rm2 (indirect) and the team-managed mD
-    "outsider": ({"mC", "mD"}, {"lO"}),
+    "rm1": ({"mA"}, {"lA"}),  # own records only: not mE, although rm1 is its team manager
+    "rm2": ({"mB"}, {"lB", "lN", "lC"}),  # lN has no company: its salesperson still sees it; lC: its creator
+    # two-level chain manager -> rm1 -> rm2: their members by RM (mA, mB) and by team manager at every level (mD the
+    # manager, mE rm1, mF rm2), and their leads by salesperson or creator (lC was entered by rm2)
+    "manager": ({"mA", "mB", "mD", "mE", "mF"}, {"lA", "lB", "lN", "lC"}),
+    "outsider": ({"mC", "mD", "mE", "mF"}, {"lO"}),
     "k8": ({"mC"}, {"lB"}),  # K8's records; lN (no company) is not theirs
     "nocompany": (set(), set()),
-    "everyone": ({"mA", "mB", "mC", "mD"}, {"lA", "lB", "lN", "lO"}),
+    "everyone": ({"mA", "mB", "mC", "mD", "mE", "mF"}, {"lA", "lB", "lN", "lO", "lC"}),
 }
 
 
@@ -247,6 +258,31 @@ async def test_each_scope_sees_exactly_its_records(api: Any, world: dict[str, An
         assert {numbers[x["membership_number"]] for x in rows if x.get("membership_number") in numbers} == want_m
         r = await api.post("/api/v1/exports/payments", json={"member_id": members["mA"]["id"]})
         assert (len(list(csv.DictReader(io.StringIO(r.text.lstrip("﻿"))))) > 0) == sees_a, ctx + "payments"
+
+
+async def test_a_lead_without_a_salesperson_belongs_to_its_creator(api: Any, world: dict[str, Any]) -> None:
+    """Own records: the salesperson or the creator. Own team: the same for everyone below in the chain. Assigning a
+    salesperson later adds them; the creator keeps it."""
+    lead, names, u = world["leads"]["lC"], world["usernames"], world["users"]
+
+    async def sees(who: str) -> bool:
+        await api.login(names[who], PW)
+        return (await api.get(f"/api/v1/leads/{lead['id']}")).status_code == 200
+
+    assert {w: await sees(w) for w in ("rm2", "manager", "rm1", "outsider", "k8")} == {
+        "rm2": True,  # created it
+        "manager": True,  # rm2 is two levels below
+        "rm1": False,  # own records only: rm1 neither sells it nor created it
+        "outsider": False,
+        "k8": False,  # a Club8 lead
+    }
+    await api.login("demo.manager")
+    ok(
+        await api.patch(
+            f"/api/v1/leads/{lead['id']}", json={"salesperson_id": u["outsider"], "version": lead["version"]}
+        )
+    )
+    assert await sees("outsider") and await sees("rm2")
 
 
 async def test_hand_over_and_bulk_reassignment(api: Any, world: dict[str, Any]) -> None:

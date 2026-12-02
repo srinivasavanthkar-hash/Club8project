@@ -4,9 +4,11 @@ One rule, used by every list, search, dashboard widget, export, member page, tab
 
 * **All records** (`ALL`): everything.
 * **Own company only** (`COMPANY`): members of the companies linked to the user, and leads for those companies.
-* **Own team** (`TEAM`): the user's own records, those of everyone below them in "Reports to" (direct and indirect),
-  and members whose team manager is the user.
-* **Own records only** (`OWN`): members whose relationship manager is the user, leads whose salesperson is the user.
+* **Own team** (`TEAM`): the user's own records and those of everyone below them in "Reports to" (direct and
+  indirect): members whose relationship manager or team manager is one of them, leads whose salesperson or creator is
+  one of them.
+* **Own records only** (`OWN`): members whose relationship manager is the user, leads whose salesperson or creator is
+  the user.
 
 A lead without a company is visible only to its salesperson, that person's reporting chain (the people above them) and
 "All records" users, whatever the viewer's scope.
@@ -98,7 +100,7 @@ def member_filter(s: Scope) -> ColumnElement[bool]:
     if s.kind == "COMPANY":
         return Member.company_id.in_(s.companies) if s.companies else false()
     if s.kind == "TEAM":
-        return or_(Member.relationship_manager_id.in_(s.chain), Member.team_manager_id == s.user_id)
+        return or_(Member.relationship_manager_id.in_(s.chain), Member.team_manager_id.in_(s.chain))
     return Member.relationship_manager_id == s.user_id
 
 
@@ -111,8 +113,8 @@ def lead_filter(s: Scope) -> ColumnElement[bool]:
         no_company = and_(Lead.company_id.is_(None), Lead.salesperson_id.in_(s.chain))
         return or_(Lead.company_id.in_(s.companies), no_company) if s.companies else no_company
     if s.kind == "TEAM":
-        return Lead.salesperson_id.in_(s.chain)
-    return Lead.salesperson_id == s.user_id
+        return or_(Lead.salesperson_id.in_(s.chain), Lead.created_by.in_(s.chain))
+    return or_(Lead.salesperson_id == s.user_id, Lead.created_by == s.user_id)
 
 
 def visible_members(s: Scope) -> Select[Any]:
