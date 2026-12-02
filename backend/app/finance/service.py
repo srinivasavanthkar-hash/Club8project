@@ -19,6 +19,7 @@ from app.auth.models import User
 from app.core.errors import Conflict, NotFound, RuleViolation
 from app.core.money import ZERO, money
 from app.core.repository import get_or_404
+from app.core.scope import Scope, by_member, member_filter
 from app.core.sequences import receipt_number
 from app.core.settings_store import get_setting
 from app.core.timeutil import today_ist
@@ -858,12 +859,17 @@ async def terminate(session: AsyncSession, member_id: uuid.UUID, reason: str, us
 
 
 # ---------------------------------------------------------------- totals / dashboard
-async def totals(session: AsyncSession, member_id: uuid.UUID | None = None) -> dict[str, Any]:
+async def totals(
+    session: AsyncSession, member_id: uuid.UUID | None = None, scope: Scope | None = None
+) -> dict[str, Any]:
+    """One member's totals, or all members' within scope (the routes always pass one or the other)."""
     q = select(Payment.currency, Payment.payment_type_code, Payment.base_amount, Payment.gst_amount).where(
         Payment.deleted_at.is_(None)
     )
     if member_id:
         q = q.where(Payment.member_id == member_id)
+    if scope is not None:
+        q = q.where(by_member(scope, Payment.member_id))
     collected = domain.totals_by_type_and_currency((await session.execute(q)).all())
     today = today_ist()
     iq = (
@@ -874,6 +880,8 @@ async def totals(session: AsyncSession, member_id: uuid.UUID | None = None) -> d
     )
     if member_id:
         iq = iq.where(ScheduleInstalment.member_id == member_id)
+    if scope is not None:
+        iq = iq.where(by_member(scope, ScheduleInstalment.member_id))
     outstanding_emi = {cur: money(v or 0) for cur, v in (await session.execute(iq.group_by(Member.currency))).all()}
     overdue_emi = {
         cur: money(v or 0)
@@ -886,6 +894,8 @@ async def totals(session: AsyncSession, member_id: uuid.UUID | None = None) -> d
     )
     if member_id:
         aq = aq.where(AsfCharge.member_id == member_id)
+    if scope is not None:
+        aq = aq.where(by_member(scope, AsfCharge.member_id))
     asf_out = {cur: money(v or 0) for cur, v in (await session.execute(aq.group_by(AsfCharge.currency))).all()}
     return {
         "collected": collected,
@@ -895,11 +905,16 @@ async def totals(session: AsyncSession, member_id: uuid.UUID | None = None) -> d
 
 
 async def dashboard(
-    session: AsyncSession, company_id: uuid.UUID | None, rm_id: uuid.UUID | None, tm_id: uuid.UUID | None
+    session: AsyncSession,
+    company_id: uuid.UUID | None,
+    rm_id: uuid.UUID | None,
+    tm_id: uuid.UUID | None,
+    record_scope: Scope,
 ) -> dict[str, Any]:
     today = today_ist()
 
     def scope(q: Any) -> Any:
+        q = q.where(member_filter(record_scope))
         if company_id:
             q = q.where(Member.company_id == company_id)
         if rm_id:

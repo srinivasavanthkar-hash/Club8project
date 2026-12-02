@@ -24,6 +24,8 @@ class Lead(Base, UUIDPk, Timestamps, Versioned, SoftDelete):
     source_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("lead_sources.id"))
     opc_name: Mapped[str | None] = mapped_column(String(150))
     salesperson_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
+    # The brand being pitched. Required for new leads; older leads may have none until fixed in Admin (D-ACC-1).
+    company_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("companies.id"), index=True)
     follow_up_date: Mapped[date | None] = mapped_column(index=True)
     status: Mapped[str] = mapped_column(String(40), default="NEW", index=True)
     presentation_at: Mapped[datetime | None] = mapped_column()

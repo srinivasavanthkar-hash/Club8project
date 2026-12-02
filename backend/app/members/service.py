@@ -16,6 +16,7 @@ from app.auth.models import User
 from app.core.crypto import decrypt_field, encrypt_field, lookup_hash
 from app.core.errors import Conflict, Forbidden, NotFound, RuleViolation
 from app.core.repository import get_or_404
+from app.core.scope import Scope, member_filter
 from app.core.settings_store import get_settings_map
 from app.core.timeutil import fmt_date, now_utc, today_ist
 from app.core.validators import (
@@ -256,8 +257,8 @@ async def create(session: AsyncSession, data: MemberIn, user: User, *, from_lead
         membership_number=number,
         exclude_lead_id=from_lead.id if from_lead else None,
     )
-    override = duplicates.enforce(
-        matches, data.duplicate_override_reason, "member.duplicate_override" in user.permission_codes()
+    override = await duplicates.enforce(
+        session, matches, data.duplicate_override_reason, user, "member.duplicate_override"
     )
     custom = await _validate_custom_fields(session, data.product_id, data.custom_fields)
 
@@ -498,6 +499,53 @@ async def approve(session: AsyncSession, member_id: uuid.UUID, user: User, comme
     )
     await session.flush()
     return member
+
+
+async def reassign(
+    session: AsyncSession,
+    scope: Scope,
+    from_user_id: uuid.UUID,
+    to_user_id: uuid.UUID,
+    member_ids: list[uuid.UUID] | None,
+    reason: str,
+    user: User,
+) -> list[Member]:
+    """Hand members over to another relationship manager (D-ACC-1): all of `from_user_id`'s members within the
+    actor's scope, or only `member_ids` among them. The new RM sees them at once and the old one no longer does.
+    Each member's change is in its history and the activity log with the reason, plus one summary entry."""
+    if from_user_id == to_user_id:
+        raise RuleViolation("Choose a different relationship manager to hand over to.", code="SameManager")
+    target = await session.get(User, to_user_id)
+    if target is None or not target.is_active:
+        raise RuleViolation("The new relationship manager must be an active user.", code="InactiveUser")
+    source = await session.get(User, from_user_id)
+    q = select(Member).where(
+        Member.deleted_at.is_(None), Member.relationship_manager_id == from_user_id, member_filter(scope)
+    )
+    if member_ids is not None:
+        q = q.where(Member.id.in_(member_ids))
+    members = list((await session.execute(q.order_by(Member.membership_number).with_for_update())).scalars())
+    if member_ids is not None and len(members) != len(set(member_ids)):
+        raise NotFound("Some of the chosen members were not found for this relationship manager.")
+    if not members:
+        raise RuleViolation("No members to reassign.", code="NothingToReassign")
+    session.info["reason"] = reason
+    for mb in members:
+        mb.relationship_manager_id = to_user_id
+        mb.updated_by = user.id
+    await session.flush()
+    audit.record(
+        session,
+        "MEMBERS_REASSIGNED",
+        f"{len(members)} member(s) reassigned from {source.full_name if source else from_user_id} to "
+        f"{target.full_name} (reason: {reason})",
+        entity_type="members",
+        changes={
+            "relationship_manager_id": [str(from_user_id), str(to_user_id)],
+            "members": [mb.membership_number for mb in members],
+        },
+    )
+    return members
 
 
 async def update(session: AsyncSession, member_id: uuid.UUID, data: MemberPatch, user: User) -> Member:

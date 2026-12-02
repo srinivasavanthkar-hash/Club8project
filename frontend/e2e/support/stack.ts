@@ -62,6 +62,14 @@ export async function apiSearch<T>(page: Page, path: string, body: Record<string
   return (await r.json()) as T;
 }
 
+/** Any API call as the signed-in page, with the CSRF header. */
+export async function apiCall<T>(page: Page, method: "GET" | "POST" | "PUT" | "PATCH", path: string, body?: Record<string, unknown>): Promise<T> {
+  const csrf = (await page.context().cookies()).find((c) => c.name === "crm_csrf")?.value ?? "";
+  const r = await page.request.fetch(`/api/v1${path}`, { method, headers: { "X-CSRF-Token": csrf }, data: body });
+  if (!r.ok()) throw new Error(`${method} ${path} -> ${r.status()}: ${await r.text()}`);
+  return (await r.json()) as T;
+}
+
 /** Sign in through the form; answers the 2FA step for users in DEMO_TOTP (or with `totpSecret`). Waits until the
  * browser has left /login (dashboard or a forced account step). `beforeCode` runs on the 2FA step (screenshots). */
 export async function signIn(

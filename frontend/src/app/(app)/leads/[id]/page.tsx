@@ -9,8 +9,8 @@ import { StatusStepper } from "@/components/crm/Stepper";
 import { StatusBadge } from "@/components/crm/StatusBadge";
 import { Timeline } from "@/components/crm/Timeline";
 import { useToast } from "@/components/crm/Toast";
-import { ErrorText, useCan } from "@/components/providers";
-import { Button, buttonClasses, Card, Field, KeyValue, Textarea } from "@/components/ui";
+import { ErrorText, useCan, useMaster } from "@/components/providers";
+import { Button, buttonClasses, Card, Field, KeyValue, Select, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime, formatPhone, formatRelativeDays, humanize } from "@/lib/format";
 import type { Lead } from "@/lib/types";
@@ -33,6 +33,32 @@ function actionLabel(from: string, to: string) {
   if (PATH.indexOf(to) >= 0 && PATH.indexOf(to) < PATH.indexOf(from)) return `Back to ${humanize(to).toLowerCase()}`;
   if (from === "NOT_INTERESTED") return `Reopen as ${humanize(to).toLowerCase()}`;
   return `Mark ${humanize(to).toLowerCase()}`;
+}
+
+/** The lead's company. Leads saved before a company was required have none: it can be set here (D-ACC-1). */
+function LeadCompany({ lead, canEdit, onSaved }: { lead: Lead; canEdit: boolean; onSaved: (l: Lead) => void }) {
+  const companies = useMaster("companies");
+  const toast = useToast();
+  const [choice, setChoice] = useState("");
+  const save = useMutation({
+    mutationFn: () => api.patch<Lead>(`/leads/${lead.id}`, { company_id: choice, version: lead.version }),
+    onSuccess: (u) => { onSaved(u); toast.success("Company set"); },
+  });
+  const name = companies.data?.find((c) => c.id === lead.company_id)?.name;
+  if (lead.company_id) return <span>{name ?? "…"}</span>;
+  if (!canEdit) return <span className="text-warning">Not set</span>;
+  return (
+    <span className="flex flex-col gap-1">
+      <span className="flex flex-wrap items-center gap-2">
+        <Select aria-label="Company for this lead" className="w-auto" value={choice} onChange={(e) => setChoice(e.target.value)}>
+          <option value="">Not set: choose…</option>
+          {companies.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </Select>
+        <Button size="sm" variant="outline" onClick={() => save.mutate()} disabled={!choice || save.isPending}>Set company</Button>
+      </span>
+      <ErrorText error={save.error} />
+    </span>
+  );
 }
 
 export default function LeadDetail({ params }: { params: Promise<{ id: string }> }) {
@@ -118,6 +144,7 @@ export default function LeadDetail({ params }: { params: Promise<{ id: string }>
       <div className="grid gap-5 lg:grid-cols-5">
         <Card title="Lead details" className="lg:col-span-3">
           <KeyValue columns={2} items={[
+            ["Company", <LeadCompany key="co" lead={l} canEdit={can("lead.update")} onSaved={(u) => { qc.setQueryData<Lead>(["lead", id], u); }} />],
             ["Entry date", formatDate(l.entry_date)], ["Mobile", <span key="m" className="tabular-nums">{formatPhone(l.mobile)}</span>],
             ["WhatsApp", l.whatsapp_same_as_mobile ? "Same as mobile" : formatPhone(l.whatsapp)], ["Email", l.email],
             ["City", l.city], ["OPC / marketer", l.opc_name],

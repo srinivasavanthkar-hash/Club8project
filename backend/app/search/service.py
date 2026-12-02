@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.scope import Scope, lead_filter, member_filter
 from app.core.validators import normalize_phone
 from app.leads.models import Lead
 from app.members.domain import membership_number_search_forms
@@ -49,7 +50,7 @@ def lead_search_clause(q: str) -> ColumnElement[bool]:
 
 
 async def global_search(
-    session: AsyncSession, q: str, perms: set[str], limit: int = 20
+    session: AsyncSession, q: str, perms: set[str], scope: Scope, limit: int = 20
 ) -> dict[str, list[dict[str, Any]]]:
     out: dict[str, list[dict[str, Any]]] = {"members": [], "leads": []}
     if len(q.strip()) < 2:
@@ -58,7 +59,7 @@ async def global_search(
         rows = (
             await session.execute(
                 select(Member)
-                .where(Member.deleted_at.is_(None), member_search_clause(q))
+                .where(Member.deleted_at.is_(None), member_filter(scope), member_search_clause(q))
                 .order_by(Member.membership_number)
                 .limit(limit)
             )
@@ -79,7 +80,7 @@ async def global_search(
         rows2 = (
             await session.execute(
                 select(Lead)
-                .where(Lead.deleted_at.is_(None), lead_search_clause(q))
+                .where(Lead.deleted_at.is_(None), lead_filter(scope), lead_search_clause(q))
                 .order_by(Lead.entry_date.desc())
                 .limit(limit)
             )

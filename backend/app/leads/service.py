@@ -7,10 +7,12 @@ from typing import Any
 from sqlalchemy import Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.admin.models import Company
 from app.audit import service as audit
 from app.auth.models import User
 from app.core.errors import Conflict, RuleViolation
 from app.core.repository import get_or_404
+from app.core.scope import Scope, company_ids, lead_filter
 from app.core.sequences import lead_number
 from app.core.state_machine import lead_sm
 from app.core.timeutil import now_utc, today_ist
@@ -22,6 +24,13 @@ from app.members import duplicates
 READ_ONLY_AFTER_CONVERSION = {"prospect_name", "mobile", "email", "member_id", "status"}
 
 
+async def default_company(session: AsyncSession, user_id: uuid.UUID) -> uuid.UUID | None:
+    """The company a new lead gets when none is chosen: the one the salesperson (or, without one, the user saving
+    the lead) is linked to, if exactly one. The form pre-fills the same (GET /leads/default-company)."""
+    ids = await company_ids(session, user_id)
+    return next(iter(ids)) if len(ids) == 1 else None
+
+
 async def create(session: AsyncSession, data: LeadIn, user: User) -> Lead:
     matches = await duplicates.check(
         session,
@@ -30,11 +39,17 @@ async def create(session: AsyncSession, data: LeadIn, user: User) -> Lead:
         email=data.email,
         pans=[],
     )
-    override = duplicates.enforce(
-        matches, data.duplicate_override_reason, "lead.duplicate_override" in user.permission_codes()
+    override = await duplicates.enforce(
+        session, matches, data.duplicate_override_reason, user, "lead.duplicate_override"
     )
     entry = data.entry_date or today_ist()
+    company_id = data.company_id or await default_company(session, data.salesperson_id or user.id)
+    if company_id is None:
+        raise RuleViolation("Choose the company (brand) this lead is for.", code="LeadCompanyRequired")
+    if await session.get(Company, company_id) is None:
+        raise RuleViolation("Unknown company.", code="UnknownCompany")
     lead = Lead(
+        company_id=company_id,
         lead_number=await lead_number(session, entry.year),
         entry_date=entry,
         prospect_name=data.prospect_name.strip(),
@@ -78,6 +93,11 @@ async def update(session: AsyncSession, lead_id: uuid.UUID, data: LeadPatch, use
     if lead.version != data.version:
         raise Conflict("Lead was modified by someone else. Reload and retry.", code="VersionConflict")
     changes = data.model_dump(exclude_unset=True, exclude={"version"})
+    if "company_id" in changes:
+        if changes["company_id"] is None:
+            raise RuleViolation("A lead needs a company: choose another one instead.", code="LeadCompanyRequired")
+        if await session.get(Company, changes["company_id"]) is None:
+            raise RuleViolation("Unknown company.", code="UnknownCompany")
     if lead.status == "CONVERTED" and READ_ONLY_AFTER_CONVERSION & changes.keys():
         raise RuleViolation("Converted leads are read-only for identity and conversion fields", code="LeadConverted")
     if changes.get("whatsapp_same_as_mobile"):
@@ -137,8 +157,15 @@ def list_query(
     date_from: date | None,
     date_to: date | None,
     follow_up_due: bool,
+    company_id: uuid.UUID | None = None,
+    scope: Scope | None,
 ) -> Select[Any]:
+    """scope=None only for a full export by a user with export.all."""
     stmt = select(Lead).where(Lead.deleted_at.is_(None))
+    if scope is not None:
+        stmt = stmt.where(lead_filter(scope))
+    if company_id:
+        stmt = stmt.where(Lead.company_id == company_id)
     if q:
         like = f"%{q.strip().lower()}%"
         stmt = stmt.where(
@@ -161,7 +188,7 @@ def list_query(
     return stmt
 
 
-async def follow_up_dashboard(session: AsyncSession) -> list[dict[str, Any]]:
+async def follow_up_dashboard(session: AsyncSession, scope: Scope) -> list[dict[str, Any]]:
     today = today_ist()
     rows = (
         await session.execute(
@@ -177,6 +204,7 @@ async def follow_up_dashboard(session: AsyncSession) -> list[dict[str, Any]]:
             .join(User, User.id == Lead.salesperson_id, isouter=True)
             .where(
                 Lead.deleted_at.is_(None),
+                lead_filter(scope),
                 Lead.follow_up_date <= today,
                 Lead.status.notin_(["CONVERTED", "NOT_INTERESTED"]),
             )

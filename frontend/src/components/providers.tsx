@@ -77,12 +77,16 @@ export function ErrorText({ error }: { error: unknown }) {
         <ul className="mt-1 list-disc space-y-0.5 pl-4">
           {p?.errors?.map((x, i) => <li key={i}>{x.loc.slice(1).join(".")}: {x.msg}</li>)}
           {p?.blockers?.map((b, i) => <li key={i}>{b}</li>)}
-          {p?.matches?.map((m) => (
-            <li key={m.ref}>
-              Possible duplicate {m.kind.toLowerCase()}{" "}
-              {m.id
-                ? <Link className="font-medium text-primary underline" href={`/${m.kind.toLowerCase().startsWith("lead") ? "leads" : "members"}/${m.id}`}>{m.ref}</Link>
-                : <span className="font-medium">{m.ref}</span>}{" "}
+          {p?.matches?.map((m, i) => (
+            <li key={m.ref ?? `hidden-${i}`}>
+              {m.outside_scope || !m.ref
+                ? <>Possible duplicate: a {m.kind.toLowerCase()} you don&apos;t have access to</>
+                : <>
+                    Possible duplicate {m.kind.toLowerCase()}{" "}
+                    {m.id
+                      ? <Link className="font-medium text-primary underline" href={`/${m.kind.toLowerCase().startsWith("lead") ? "leads" : "members"}/${m.id}`}>{m.ref}</Link>
+                      : <span className="font-medium">{m.ref}</span>}
+                  </>}{" "}
               (matched on {m.reasons.join(", ")})
             </li>
           ))}

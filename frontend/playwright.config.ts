@@ -19,7 +19,9 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "mobile", use: { ...devices["Pixel 7"] }, grep: /@mobile/ },
+    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: /record-scope\.spec\.ts/ },
+    { name: "mobile", use: { ...devices["Pixel 7"] }, grep: /@mobile/, testIgnore: /record-scope\.spec\.ts/ },
+    // changes the Sales role's record scope for everyone (and restores it), so it runs after every other spec
+    { name: "record-scope", use: { ...devices["Desktop Chrome"] }, testMatch: /record-scope\.spec\.ts/, dependencies: ["desktop", "mobile"] },
   ],
 });

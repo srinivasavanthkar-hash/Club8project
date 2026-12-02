@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Any
 
 from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth.models import User
 from app.core.crypto import lookup_hash
 from app.core.errors import Conflict, OverrideRequired
+from app.core.scope import Scope, scope_for, visible_ids
 from app.core.validators import normalize_email, normalize_name, normalize_phone
 from app.leads.models import Lead
 from app.members.domain import DuplicateMatch, PersonKey, find_duplicates
@@ -109,14 +112,40 @@ async def check(
     return list(matches.values())
 
 
-def enforce(matches: list[DuplicateMatch], override_reason: str | None, can_override: bool) -> str | None:
+async def describe(session: AsyncSession, scope: Scope, matches: list[DuplicateMatch]) -> list[dict[str, Any]]:
+    """Matches as shown to the user. A match outside the user's record scope still counts (duplicates are checked
+    across all records), but shows only its kind and reasons: no number, name or link (docs/DECISIONS.md D-ACC-1)."""
+    seen = {
+        kind: await visible_ids(session, scope, kind, [m.record_id for m in matches if m.kind == kind])
+        for kind in ("MEMBER", "LEAD")
+    }
+    out = []
+    for m in matches:
+        shown = m.record_id is not None and m.record_id in seen.get(m.kind, set())
+        out.append(
+            {
+                "ref": m.ref if shown else None,
+                "kind": m.kind,
+                "reasons": list(m.reasons),
+                "hard": m.hard,
+                "id": m.record_id if shown else None,
+                "outside_scope": not shown,
+            }
+        )
+    return out
+
+
+async def enforce(
+    session: AsyncSession, matches: list[DuplicateMatch], override_reason: str | None, user: User, override_perm: str
+) -> str | None:
     """Hard-block exact membership-number duplicates; probable duplicates need an override reason."""
+    can_override = override_perm in user.permission_codes()
     hard = [m for m in matches if m.hard]
     if hard:
         raise Conflict(
             "Membership number already exists",
             code="DuplicateMembershipNumber",
-            extra={"matches": [m.ref for m in hard]},
+            extra={"matches": [m.ref for m in hard]},  # the number the user typed
         )
     if matches and not override_reason:
         raise OverrideRequired(
@@ -124,7 +153,8 @@ def enforce(matches: list[DuplicateMatch], override_reason: str | None, can_over
             code="ProbableDuplicate",
             extra={
                 "matches": [
-                    {"ref": m.ref, "kind": m.kind, "reasons": list(m.reasons), "id": m.record_id} for m in matches
+                    {k: d[k] for k in ("ref", "kind", "reasons", "id", "outside_scope")}
+                    for d in await describe(session, await scope_for(session, user), matches)
                 ]
             },
         )

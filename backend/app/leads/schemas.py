@@ -16,6 +16,7 @@ class LeadFilters(BaseModel):
     status: StrList = None
     venue_id: uuid.UUID | None = None
     opc: SearchText = None
+    company_id: uuid.UUID | None = None
     salesperson_id: uuid.UUID | None = None
     date_from: date | None = None
     date_to: date | None = None
@@ -36,6 +37,9 @@ class LeadIn(BaseModel):
     venue_id: uuid.UUID | None = None
     source_id: uuid.UUID | None = None
     opc_name: str | None = Field(None, max_length=150)
+    # Required: when left out, the company of the salesperson (or of the user saving it) if they are linked to exactly
+    # one; otherwise the save is refused (D-ACC-1).
+    company_id: uuid.UUID | None = None
     salesperson_id: uuid.UUID | None = None
     follow_up_date: date | None = None
     entry_date: date | None = None
@@ -69,6 +73,7 @@ class LeadPatch(BaseModel):
     venue_id: uuid.UUID | None = None
     source_id: uuid.UUID | None = None
     opc_name: str | None = None
+    company_id: uuid.UUID | None = None  # can be set or changed, never cleared
     salesperson_id: uuid.UUID | None = None
     follow_up_date: date | None = None
     version: int
@@ -109,6 +114,7 @@ class LeadOut(ORM):
     venue_id: uuid.UUID | None
     source_id: uuid.UUID | None
     opc_name: str | None
+    company_id: uuid.UUID | None
     salesperson_id: uuid.UUID | None
     follow_up_date: date | None
     status: str
