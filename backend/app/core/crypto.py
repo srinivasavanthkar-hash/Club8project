@@ -95,5 +95,7 @@ def decrypt_field(token: str, wrapper: KeyWrapper | None = None) -> str:
 
 
 def lookup_hash(value: str) -> str:
-    key = hashlib.sha256(b"lookup|" + get_settings().jwt_signing_key.get_secret_value().encode()).digest()
+    """HMAC-SHA256 of the normalised ID with its own key (CRM_PAN_LOOKUP_KEY; D-PRIV-3). Until migration 0012 the key
+    was derived from the sign-in signing key; 0012 recomputed every stored hash."""
+    key = get_settings().pan_lookup_key.get_secret_value().encode()
     return hmac.new(key, value.strip().upper().encode(), hashlib.sha256).hexdigest()

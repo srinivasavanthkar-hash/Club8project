@@ -123,9 +123,16 @@ Still outside this repository: `docs/BUILD_PROMPT.md` Section 3.1 (the file was 
 | Migration 0011 | ✓ | `roles.record_scope` (CHECK), `users.reports_to_id`, `user_companies`, `leads.company_id`, the two permissions for ADMIN and MANAGEMENT; idempotent; tested on an existing database |
 | Tests | ✓ | Backend matrix (7 users, 4 scopes: lists, search, 15 member tabs, records by id, dashboard, follow-ups, exports; hand-over; duplicates), admin rules, migration, route guard; vitest duplicate warning; Playwright `record-scope.spec.ts` (own project, after the others, restores the role) |
 
+## After Phase 3 (on master, 02-12-2026)
+| Item | Done | Notes |
+|---|---|---|
+| ID lookup hash on its own key | ✓ | `CRM_PAN_LOOKUP_KEY` (Key Vault `pan-lookup-key`; local `.env`); migration 0012 recomputes stored hashes; prod refuses the dev value or the signing key. D-PRIV-3 |
+| CI, 02-12-2026 | | `feature/record-access` run 46823348625: the frontend build step failed on the runner while lint, typecheck and tests passed; the same build passes locally and only help text had changed. An empty commit re-ran CI (46824510348): all green |
+
 ## CI incidents
 | Date | What happened | Fix |
 |---|---|---|
+| 02-12-2026 | `master` run 46826488067 (merge of `feature/record-access`, `732bc66`): e2e failed in "Start the full stack (docker compose)" before any test ran; backend, frontend, audit and Terraform passed. The same tree passed e2e on the branch (run 46824510348) | Second start-up failure of this kind (see 27-11-2026). Re-run by the next push. If it happens again, add a retry with the container logs printed to that CI step |
 | 27-11-2026 | `master` run 45948705807: the e2e job failed in "Start the full stack (docker compose)" before any test ran; backend (including the new grants step), frontend and audit passed. A fresh stack started exactly as in CI came up healthy locally (migrations to 0009, API and web healthy, login 200) | Not reproducible: most likely a transient download or start-up failure on the runner. Re-run by the next push; watch for a repeat |
 | 18-11-2026 | First CI run on `master`: the backend Tests step hung for hours in `test_password_reset_email.py` (admin option A). Only under coverage tracing (with or without greenlet support): a finished inline email task's done-callback never ran, so `dispatch.drain()` (tests only; Docker and Azure send through the worker) looped forever | Email tasks remove themselves from the set when they end (no done-callback); `drain()` skips finished tasks; regression test `tests/unit/test_email_drain.py`; `pytest-timeout` 5 min per test and `timeout-minutes` on every CI job |
 

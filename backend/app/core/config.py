@@ -13,6 +13,8 @@ from typing import Literal
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+DEV_PAN_LOOKUP_KEY = "local-dev-only-pan-lookup-key-not-a-secret-0123456789"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="CRM_", env_file=None, extra="ignore")
@@ -37,6 +39,9 @@ class Settings(BaseSettings):
     kyc_local_kek: SecretStr = SecretStr("bG9jYWwtZGV2LW9ubHkta2V5LTAxMjM0NTY3ODlhYmM=")  # 32-byte b64, dev only
     keyvault_url: str | None = None
     keyvault_kyc_key_name: str = "kyc-kek"
+    # HMAC key of the ID lookup hash (PAN duplicate checks, "same ID again" on edit). Its own secret: Key Vault
+    # `pan-lookup-key` in Azure, never the sign-in key (D-PRIV-3). Staging and prod refuse the dev value.
+    pan_lookup_key: SecretStr = SecretStr(DEV_PAN_LOOKUP_KEY)
 
     # Blob storage
     blob_provider: Literal["azurite", "azure", "memory"] = "azurite"
@@ -124,6 +129,11 @@ class Settings(BaseSettings):
             raise ValueError(
                 "CRM_FIXED_TODAY is for tests and throwaway e2e stacks only and is refused in staging and prod"
             )
+        pan = self.pan_lookup_key.get_secret_value()
+        if self.env in ("staging", "prod") and (pan == DEV_PAN_LOOKUP_KEY or len(pan) < 32):
+            raise ValueError("CRM_PAN_LOOKUP_KEY must be set from Key Vault (pan-lookup-key) in staging and prod")
+        if pan == self.jwt_signing_key.get_secret_value():
+            raise ValueError("CRM_PAN_LOOKUP_KEY must not be the sign-in signing key")
         return self
 
     applicationinsights_connection_string: SecretStr | None = None

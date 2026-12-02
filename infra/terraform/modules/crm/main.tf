@@ -147,6 +147,12 @@ resource "random_password" "jwt" {
   special = false
 }
 
+# HMAC key of the ID lookup hash (PAN duplicate checks); separate from the signing key (D-PRIV-3)
+resource "random_password" "pan_lookup" {
+  length  = 64
+  special = false
+}
+
 resource "random_password" "pg_owner" {
   length  = 40
   special = false
@@ -160,6 +166,7 @@ resource "random_password" "pg_app" {
 resource "azurerm_key_vault_secret" "secrets" {
   for_each = {
     "jwt-signing-key"   = random_password.jwt.result
+    "pan-lookup-key"    = random_password.pan_lookup.result
     "database-url"      = "postgresql+asyncpg://crm_app:${random_password.pg_app.result}@${azurerm_postgresql_flexible_server.pg.fqdn}:5432/crm?ssl=require"
     "migration-db-url"  = "postgresql+asyncpg://crm_owner:${random_password.pg_owner.result}@${azurerm_postgresql_flexible_server.pg.fqdn}:5432/crm?ssl=require"
     "redis-url"         = "rediss://:${azurerm_redis_cache.redis.primary_access_key}@${azurerm_redis_cache.redis.hostname}:6380/0"

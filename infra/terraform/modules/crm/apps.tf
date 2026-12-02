@@ -21,6 +21,7 @@ locals {
     "database-url"     = "database-url"
     "migration-db-url" = "migration-db-url"
     "jwt-signing-key"  = "jwt-signing-key"
+    "pan-lookup-key"   = "pan-lookup-key"
     "redis-url"        = "redis-url"
     "appinsights-conn" = "appinsights-conn"
     "acs-endpoint"     = "acs-endpoint"
@@ -47,6 +48,7 @@ locals {
   backend_secret_env = {
     CRM_DATABASE_URL                          = "database-url"
     CRM_JWT_SIGNING_KEY                       = "jwt-signing-key"
+    CRM_PAN_LOOKUP_KEY                        = "pan-lookup-key"
     CRM_REDIS_URL                             = "redis-url"
     CRM_APPLICATIONINSIGHTS_CONNECTION_STRING = "appinsights-conn"
     CRM_ACS_ENDPOINT                          = "acs-endpoint"
@@ -228,11 +230,38 @@ resource "azurerm_container_app_job" "migrate" {
     key_vault_secret_id = "${azurerm_key_vault.kv.vault_uri}secrets/pg-app-password"
     identity            = azurerm_user_assigned_identity.app.id
   }
+  # Migration 0012 recomputes the ID lookup hashes: it decrypts each ID (KYC key in Key Vault, via the managed
+  # identity) and hashes it with the lookup key (D-PRIV-3)
+  secret {
+    name                = "pan-lookup-key"
+    key_vault_secret_id = "${azurerm_key_vault.kv.vault_uri}secrets/pan-lookup-key"
+    identity            = azurerm_user_assigned_identity.app.id
+  }
   template {
     container {
       env {
         name        = "CRM_APP_DB_PASSWORD"
         secret_name = "pg-app-password"
+      }
+      env {
+        name        = "CRM_PAN_LOOKUP_KEY"
+        secret_name = "pan-lookup-key"
+      }
+      env {
+        name  = "CRM_ENV"
+        value = var.env
+      }
+      env {
+        name  = "CRM_KYC_KEY_PROVIDER"
+        value = "keyvault"
+      }
+      env {
+        name  = "CRM_KEYVAULT_URL"
+        value = azurerm_key_vault.kv.vault_uri
+      }
+      env {
+        name  = "AZURE_CLIENT_ID"
+        value = azurerm_user_assigned_identity.app.client_id
       }
       name    = "migrate"
       image   = local.image_api

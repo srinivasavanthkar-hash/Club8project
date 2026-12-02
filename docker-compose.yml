@@ -55,6 +55,9 @@ services:
       CRM_VIRUS_SCAN_PROVIDER: none
       CRM_COOKIE_SECURE: "false"
       CRM_JWT_SIGNING_KEY: local-dev-only-signing-key-change-me-please-0123456789
+      # ID lookup hash (PAN duplicate checks): its own key, never the signing key (D-PRIV-3). Set it in the git-ignored
+      # .env next to this file; the fallback is a dev-only value. Changing it needs the hashes recomputed (migration 0012).
+      CRM_PAN_LOOKUP_KEY: "${CRM_PAN_LOOKUP_KEY:-local-dev-only-pan-lookup-key-compose-0123456789}"
       # Local / CI only: the Playwright suites sign in many times a minute from one IP. Azure uses the strict
       # defaults (10/min per IP, 5/min per account; app/core/config.py).
       CRM_RATE_LIMIT_LOGIN: "300/minute"
