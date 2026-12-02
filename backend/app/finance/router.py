@@ -9,6 +9,7 @@ from app.core.db import TransactionalRoute
 from app.core.deps import SessionDep, require_permission
 from app.core.money import ZERO
 from app.core.repository import get_or_404
+from app.core.scope import InstalmentId, MemberId, PaymentId, ScopeDep
 from app.finance import service
 from app.finance.models import DefaultNotice, Payment, PaymentAllocation, PaymentSchedule
 from app.finance.schemas import (
@@ -34,7 +35,7 @@ router = APIRouter(route_class=TransactionalRoute, tags=["finance"])
 
 @router.get("/members/{member_id}/payments", response_model=list[PaymentOut])
 async def list_payments(
-    member_id: uuid.UUID,
+    member_id: MemberId,
     session: SessionDep,
     _: User = Depends(require_permission("finance.view")),
     payment_type: str | None = Query(None, pattern=r"^[A-Z0-9_]{1,40}$"),
@@ -48,7 +49,7 @@ async def list_payments(
 
 @router.post("/members/{member_id}/payments", response_model=PaymentResult, status_code=201)
 async def record_payment(
-    member_id: uuid.UUID,
+    member_id: MemberId,
     body: PaymentIn,
     session: SessionDep,
     user: User = Depends(require_permission("payment.create")),
@@ -65,14 +66,14 @@ async def record_payment(
 
 @router.get("/payments/{payment_id}", response_model=PaymentOut)
 async def get_payment(
-    payment_id: uuid.UUID, session: SessionDep, _: User = Depends(require_permission("finance.view"))
+    payment_id: PaymentId, session: SessionDep, _: User = Depends(require_permission("finance.view"))
 ) -> PaymentOut:
     return PaymentOut.model_validate(await get_or_404(session, Payment, payment_id, label="Payment"))
 
 
 @router.get("/payments/{payment_id}/allocations", response_model=list[AllocationOut])
 async def get_allocations(
-    payment_id: uuid.UUID, session: SessionDep, _: User = Depends(require_permission("finance.view"))
+    payment_id: PaymentId, session: SessionDep, _: User = Depends(require_permission("finance.view"))
 ) -> list[AllocationOut]:
     rows = await session.execute(select(PaymentAllocation).where(PaymentAllocation.payment_id == payment_id))
     return [AllocationOut.model_validate(a) for a in rows.scalars()]
@@ -80,7 +81,7 @@ async def get_allocations(
 
 @router.post("/payments/{payment_id}/corrections", response_model=PaymentOut, status_code=201)
 async def correct(
-    payment_id: uuid.UUID,
+    payment_id: PaymentId,
     body: CorrectionIn,
     session: SessionDep,
     user: User = Depends(require_permission("payment.correct")),
@@ -90,7 +91,7 @@ async def correct(
 
 @router.patch("/payments/{payment_id}", response_model=PaymentOut)
 async def edit_meta(
-    payment_id: uuid.UUID,
+    payment_id: PaymentId,
     body: PaymentMetaPatch,
     session: SessionDep,
     user: User = Depends(require_permission("payment.correct")),
@@ -100,7 +101,7 @@ async def edit_meta(
 
 @router.get("/members/{member_id}/schedule", response_model=ScheduleOut | None)
 async def get_schedule(
-    member_id: uuid.UUID, session: SessionDep, _: User = Depends(require_permission("finance.view"))
+    member_id: MemberId, session: SessionDep, _: User = Depends(require_permission("finance.view"))
 ) -> ScheduleOut | None:
     s = (
         await session.execute(
@@ -112,7 +113,7 @@ async def get_schedule(
 
 @router.post("/members/{member_id}/schedule", response_model=ScheduleOut, status_code=201)
 async def generate_schedule(
-    member_id: uuid.UUID,
+    member_id: MemberId,
     body: ScheduleIn,
     session: SessionDep,
     user: User = Depends(require_permission("schedule.manage")),
@@ -122,7 +123,7 @@ async def generate_schedule(
 
 @router.patch("/instalments/{instalment_id}")
 async def edit_instalment(
-    instalment_id: uuid.UUID,
+    instalment_id: InstalmentId,
     body: InstalmentPatch,
     session: SessionDep,
     user: User = Depends(require_permission("schedule.manage")),
@@ -133,7 +134,7 @@ async def edit_instalment(
 
 @router.get("/members/{member_id}/asf", response_model=list[AsfYearStatus])
 async def asf_status(
-    member_id: uuid.UUID, session: SessionDep, _: User = Depends(require_permission("finance.view"))
+    member_id: MemberId, session: SessionDep, _: User = Depends(require_permission("finance.view"))
 ) -> list[AsfYearStatus]:
     member = await get_or_404(session, Member, member_id, label="Member")
     return [
@@ -149,7 +150,7 @@ async def asf_status(
 
 @router.get("/members/{member_id}/finance-summary")
 async def finance_summary(
-    member_id: uuid.UUID, session: SessionDep, _: User = Depends(require_permission("finance.view"))
+    member_id: MemberId, session: SessionDep, _: User = Depends(require_permission("finance.view"))
 ) -> dict[str, Any]:
     member = await get_or_404(session, Member, member_id, label="Member")
     t = await service.totals(session, member_id)
@@ -187,32 +188,35 @@ def _str(o: Any) -> Any:
 
 
 @router.get("/finance/totals")
-async def global_totals(session: SessionDep, _: User = Depends(require_permission("finance.view"))) -> dict[str, Any]:
-    out: dict[str, Any] = _str(await service.totals(session))
+async def global_totals(
+    session: SessionDep, scope: ScopeDep, _: User = Depends(require_permission("finance.view"))
+) -> dict[str, Any]:
+    out: dict[str, Any] = _str(await service.totals(session, scope=scope))
     return out
 
 
 @router.get("/finance/dashboard")
 async def dashboard(
     session: SessionDep,
+    scope: ScopeDep,
     _: User = Depends(require_permission("finance.view")),
     company_id: uuid.UUID | None = None,
     relationship_manager_id: uuid.UUID | None = None,
     team_manager_id: uuid.UUID | None = None,
 ) -> dict[str, Any]:
-    return await service.dashboard(session, company_id, relationship_manager_id, team_manager_id)
+    return await service.dashboard(session, company_id, relationship_manager_id, team_manager_id, scope)
 
 
 @router.post("/members/{member_id}/default-notices", response_model=NoticeOut, status_code=201)
 async def issue_notice(
-    member_id: uuid.UUID, session: SessionDep, user: User = Depends(require_permission("finance.default_notice"))
+    member_id: MemberId, session: SessionDep, user: User = Depends(require_permission("finance.default_notice"))
 ) -> NoticeOut:
     return NoticeOut.model_validate(await service.issue_default_notice(session, member_id, user))
 
 
 @router.get("/members/{member_id}/default-notices", response_model=list[NoticeOut])
 async def list_notices(
-    member_id: uuid.UUID, session: SessionDep, _: User = Depends(require_permission("finance.view"))
+    member_id: MemberId, session: SessionDep, _: User = Depends(require_permission("finance.view"))
 ) -> list[NoticeOut]:
     rows = (
         await session.execute(
@@ -224,7 +228,7 @@ async def list_notices(
 
 @router.post("/members/{member_id}/terminate")
 async def terminate(
-    member_id: uuid.UUID,
+    member_id: MemberId,
     body: TerminateIn,
     session: SessionDep,
     user: User = Depends(require_permission("member.terminate")),

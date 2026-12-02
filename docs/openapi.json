@@ -1140,6 +1140,60 @@
     }
    }
   },
+  "/api/v1/admin/users/{user_id}/team": {
+   "put": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Set Team",
+    "description": "\"Reports to\" (a loop is refused) and the companies the user works for (D-ACC-1).",
+    "operationId": "set_team_api_v1_admin_users__user_id__team_put",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "User Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TeamIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TeamOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/admin/roles": {
    "get": {
     "tags": [
@@ -1159,6 +1213,111 @@
          },
          "type": "array",
          "title": "Response List Roles Api V1 Admin Roles Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/admin/record-scopes": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Record Scopes",
+    "description": "The scopes a role can have, widest first, and the permissions kept for \"All records\" roles.",
+    "operationId": "record_scopes_api_v1_admin_record_scopes_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Record Scopes Api V1 Admin Record Scopes Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/admin/roles/{code}/scope": {
+   "put": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Set Scope",
+    "operationId": "set_scope_api_v1_admin_roles__code__scope_put",
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Code"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ScopeIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Set Scope Api V1 Admin Roles  Code  Scope Put"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/admin/leads-without-company": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Leads Without Company",
+    "description": "Leads saved before a company was required, so they can be given one (D-ACC-1).",
+    "operationId": "leads_without_company_api_v1_admin_leads_without_company_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "type": "array",
+         "title": "Response Leads Without Company Api V1 Admin Leads Without Company Get"
         }
        }
       }
@@ -1314,6 +1473,59 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/LeadOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/leads/default-company": {
+   "get": {
+    "tags": [
+     "leads"
+    ],
+    "summary": "Default Company",
+    "description": "The company the new-lead form pre-fills: the salesperson's (or the user's own) if linked to exactly one.",
+    "operationId": "default_company_api_v1_leads_default_company_get",
+    "parameters": [
+     {
+      "name": "salesperson_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Salesperson Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Default Company Api V1 Leads Default Company Get"
         }
        }
       }
@@ -1646,6 +1858,50 @@
     }
    }
   },
+  "/api/v1/members/reassign": {
+   "post": {
+    "tags": [
+     "members"
+    ],
+    "summary": "Reassign",
+    "description": "Bulk hand-over to another relationship manager, within the user's own record scope (D-ACC-1).",
+    "operationId": "reassign_api_v1_members_reassign_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReassignIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Reassign Api V1 Members Reassign Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/members": {
    "post": {
     "tags": [
@@ -1881,6 +2137,7 @@
      "members"
     ],
     "summary": "Duplicate Check",
+    "description": "Checks across all records; a match outside the user's scope shows only its kind and reasons.",
     "operationId": "duplicate_check_api_v1_duplicates_check_post",
     "requestBody": {
      "content": {
@@ -2261,7 +2518,7 @@
      "members"
     ],
     "summary": "Record History",
-    "description": "Correction history of any business record: old/new values, who, when, reason.",
+    "description": "Correction history of any business record: old/new values, who, when, reason. Outside \"All records\", only\nthe history of a member's records (or a lead) the user may see; anything else is \"not found\".",
     "operationId": "record_history_api_v1_history__table___record_id__get",
     "parameters": [
      {
@@ -4805,6 +5062,7 @@
      "dashboard"
     ],
     "summary": "Dashboard",
+    "description": "Every widget counts only records in the user's scope (D-ACC-1).",
     "operationId": "dashboard_api_v1_dashboard_get",
     "responses": {
      "200": {
@@ -6590,6 +6848,18 @@
       ],
       "title": "Opc Name"
      },
+     "company_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Id"
+     },
      "salesperson_id": {
       "anyOf": [
        {
@@ -6754,6 +7024,18 @@
       ],
       "title": "Opc Name"
      },
+     "company_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Id"
+     },
      "salesperson_id": {
       "anyOf": [
        {
@@ -6845,6 +7127,7 @@
      "venue_id",
      "source_id",
      "opc_name",
+     "company_id",
      "salesperson_id",
      "follow_up_date",
      "status",
@@ -6961,6 +7244,18 @@
       ],
       "title": "Opc Name"
      },
+     "company_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Id"
+     },
      "salesperson_id": {
       "anyOf": [
        {
@@ -7074,6 +7369,18 @@
       ],
       "title": "Opc"
      },
+     "company_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Id"
+     },
      "salesperson_id": {
       "anyOf": [
        {
@@ -7181,6 +7488,18 @@
        }
       ],
       "title": "Opc"
+     },
+     "company_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Id"
      },
      "salesperson_id": {
       "anyOf": [
@@ -9725,6 +10044,50 @@
     ],
     "title": "ReasonIn"
    },
+   "ReassignIn": {
+    "properties": {
+     "from_user_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "From User Id"
+     },
+     "to_user_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "To User Id"
+     },
+     "member_ids": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "type": "array",
+        "maxItems": 5000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Member Ids"
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 5,
+      "title": "Reason"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "from_user_id",
+     "to_user_id",
+     "reason"
+    ],
+    "title": "ReassignIn"
+   },
    "RescheduleIn": {
     "properties": {
      "check_in": {
@@ -10682,6 +11045,32 @@
     ],
     "title": "ScheduleOut"
    },
+   "ScopeIn": {
+    "properties": {
+     "reason": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 5,
+      "title": "Reason"
+     },
+     "record_scope": {
+      "type": "string",
+      "enum": [
+       "ALL",
+       "COMPANY",
+       "TEAM",
+       "OWN"
+      ],
+      "title": "Record Scope"
+     }
+    },
+    "type": "object",
+    "required": [
+     "reason",
+     "record_scope"
+    ],
+    "title": "ScopeIn"
+   },
    "SearchIn": {
     "properties": {
      "q": {
@@ -10852,6 +11241,138 @@
     ],
     "title": "StatusChangeIn"
    },
+   "TeamIn": {
+    "properties": {
+     "reason": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 5,
+      "title": "Reason"
+     },
+     "reports_to_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reports To Id"
+     },
+     "company_ids": {
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "type": "array",
+      "title": "Company Ids",
+      "default": []
+     }
+    },
+    "type": "object",
+    "required": [
+     "reason"
+    ],
+    "title": "TeamIn"
+   },
+   "TeamOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "username": {
+      "type": "string",
+      "title": "Username"
+     },
+     "full_name": {
+      "type": "string",
+      "title": "Full Name"
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Is Active"
+     },
+     "roles": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Roles"
+     },
+     "totp_enabled": {
+      "type": "boolean",
+      "title": "Totp Enabled",
+      "default": false
+     },
+     "must_change_password": {
+      "type": "boolean",
+      "title": "Must Change Password",
+      "default": false
+     },
+     "must_enroll_totp": {
+      "type": "boolean",
+      "title": "Must Enroll Totp",
+      "default": false
+     },
+     "locked": {
+      "type": "boolean",
+      "title": "Locked",
+      "default": false
+     },
+     "has_email": {
+      "type": "boolean",
+      "title": "Has Email",
+      "default": false
+     },
+     "reports_to_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reports To Id"
+     },
+     "company_ids": {
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "type": "array",
+      "title": "Company Ids",
+      "default": []
+     },
+     "record_scope": {
+      "type": "string",
+      "title": "Record Scope",
+      "default": "ALL"
+     },
+     "warnings": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Warnings",
+      "default": []
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "username",
+     "full_name",
+     "is_active",
+     "roles"
+    ],
+    "title": "TeamOut"
+   },
    "TemplatePreviewIn": {
     "properties": {
      "code": {
@@ -11018,6 +11539,32 @@
       "title": "Has Email",
       "default": false
      },
+     "reports_to_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reports To Id"
+     },
+     "company_ids": {
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "type": "array",
+      "title": "Company Ids",
+      "default": []
+     },
+     "record_scope": {
+      "type": "string",
+      "title": "Record Scope",
+      "default": "ALL"
+     },
      "temporary_password": {
       "type": "string",
       "title": "Temporary Password"
@@ -11143,6 +11690,32 @@
       "type": "boolean",
       "title": "Has Email",
       "default": false
+     },
+     "reports_to_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reports To Id"
+     },
+     "company_ids": {
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "type": "array",
+      "title": "Company Ids",
+      "default": []
+     },
+     "record_scope": {
+      "type": "string",
+      "title": "Record Scope",
+      "default": "ALL"
      }
     },
     "type": "object",

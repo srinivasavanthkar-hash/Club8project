@@ -38,10 +38,12 @@ reported under the box and is not saved.
   by an administrator). Sign in again.
 
 ## Marketing (OPCs / street marketing)
-1. **Leads → New lead.** Enter the prospect's name, mobile (tick "WhatsApp same as mobile" if it is), email,
-   city, venue and your name as OPC. Add a first note.
+1. **Leads → New lead.** Choose the **company** (the brand you are offering; it is filled in for you when you, or
+   the assigned salesperson, work for only one company), then enter the prospect's name, mobile (tick "WhatsApp same
+   as mobile" if it is), email, city, venue and your name as OPC. Add a first note.
 2. If the system warns about a **possible duplicate**, open the matches. Only save anyway if you are sure, and
-   give a reason (it is logged).
+   give a reason (it is logged). A match on a record you don't have access to shows only what matched, not the
+   record; ask your manager if you need to know more.
 3. Move the lead through **Contacted → Presentation scheduled** (enter the date and time) **→ Attended**, or
    **Not interested**. Use **Notes** for each conversation; old notes are never overwritten.
 
@@ -91,6 +93,27 @@ reported under the box and is not saved.
     and must set up 2FA again at next sign-in. The password is not changed.
   * The **Sign-in** column shows 2FA status, "Must change password" and "Locked". Every action is in the activity
     log with your reason.
+  * **Team…** on a user: **Reports to** (their manager) and the **companies** they work for. A loop is refused
+    ("X already reports to Y…"). The companies are used by "Own company only" and to fill in the company of their new
+    leads. Give a reason; it is logged.
+  * **Who sees which records** (one setting per role): **All records**; **Own company only** (members and leads of
+    the user's companies); **Own team** (their own records, those of everyone who reports to them, directly or not,
+    and members whose team manager they are); **Own records only** (members they manage as relationship manager and
+    leads where they are the salesperson). Someone with several roles gets the widest. Anything outside it is
+    reported as "not found" everywhere: lists, search, the dashboard, a member's tabs, exports and direct links. Every
+    role is on **All records** until Club8 decides (open questions 54–56). `auditlog.view` and `export.all` reach
+    every record, so they are kept for "All records" roles: Admin refuses them for a narrower role, and refuses to
+    narrow a role that has them.
+* **Admin → Hand-overs & lead companies**:
+  * **Reassign members** (permission `member.reassign`, Administrator and Management): choose the old and the new
+    relationship manager, untick any member who should stay, give a reason and press **Hand over**. The new manager
+    sees the members at once and the old one no longer does (if their role is narrower than "All records"); each
+    member's History tab shows the change with the reason. A single member's relationship manager can also be
+    changed on its Profile.
+  * **Leads without a company**: leads saved before a company was required. Until they get one, only their
+    salesperson, that person's managers and "All records" users see them. Choose the company and press **Set** (or
+    use **Set company** on the lead itself).
+* **Exports** follow the same record access, except for users with `export.all` (Administrator and Management).
 * **Admin → Master data & rates**: every table (companies, ASF and tax rates, the night-deduction matrix,
   cancellation tiers, the season calendar, properties, letter templates …) has its own form. Pick related records by
   **name** from a searchable list (never type an ID), choose dates with the date picker and tick yes/no boxes; the

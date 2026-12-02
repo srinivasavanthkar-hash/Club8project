@@ -18,6 +18,7 @@ from app.core.db import TransactionalRoute
 from app.core.deps import SessionDep, require_permission
 from app.core.errors import Forbidden
 from app.core.schemas import StrList
+from app.core.scope import Scope, ScopeDep, by_member
 from app.core.timeutil import today_ist
 from app.entitlement import service as ent_service
 from app.finance.models import Payment
@@ -54,7 +55,7 @@ def _render(rows: list[dict[str, Any]], fmt: str, name: str) -> Response:
     for r in rows:
         w.writerow({h: _csv_safe(_cell(r.get(h))) for h in headers})
     return Response(
-        "﻿" + sio.getvalue(),
+        "﻿" + sio.getvalue(),  # byte-order mark, so Excel opens the file as UTF-8
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{name}-{today_ist()}.csv"'},
     )
@@ -73,14 +74,23 @@ def _csv_safe(v: Any) -> Any:
     return v
 
 
-def _log(session: Any, entity: str, fmt: str, n: int, filters: dict[str, Any]) -> None:
+def _log(session: Any, entity: str, fmt: str, n: int, filters: dict[str, Any], scope: str = "ALL") -> None:
     audit.record(
         session,
         "EXPORT",
-        f"Exported {n} {entity} row(s) as {fmt.upper()}",
+        f"Exported {n} {entity} row(s) as {fmt.upper()}" + ("" if scope == "ALL" else f" (record scope {scope})"),
         entity_type=entity,
-        changes={"filters": {k: str(v) for k, v in filters.items() if v not in (None, [], "")}},
+        changes={"filters": {k: str(v) for k, v in filters.items() if v not in (None, [], "")}, "scope": scope},
     )
+
+
+def _scope(user: User, scope: Scope) -> Scope | None:
+    """None (no limit) for users with export.all; everyone else exports within their record scope (D-ACC-1)."""
+    return None if "export.all" in user.permission_codes() else scope
+
+
+def _kind(s: Scope | None) -> str:
+    return "ALL" if s is None else s.kind
 
 
 Fmt = Literal["csv", "xlsx"]
@@ -128,10 +138,13 @@ def _filters(body: BaseModel) -> dict[str, Any]:
 
 @router.post("/leads")
 async def export_leads(
-    body: LeadsExport, session: SessionDep, _: User = Depends(require_permission("export.run", "lead.view"))
+    body: LeadsExport,
+    session: SessionDep,
+    scope: ScopeDep,
+    user: User = Depends(require_permission("export.run", "lead.view")),
 ) -> Response:
-    fmt = body.fmt
-    stmt = lead_service.list_query(**body.model_dump(include=set(LeadFilters.model_fields)))
+    fmt, s = body.fmt, _scope(user, scope)
+    stmt = lead_service.list_query(**body.model_dump(include=set(LeadFilters.model_fields)), scope=s)
     rows = [
         {
             "lead_number": x.lead_number,
@@ -147,16 +160,19 @@ async def export_leads(
         }
         for x in (await session.execute(stmt.limit(MAX_ROWS))).scalars()
     ]
-    _log(session, "leads", fmt, len(rows), _filters(body))
+    _log(session, "leads", fmt, len(rows), _filters(body), _kind(s))
     return _render(rows, fmt, "leads")
 
 
 @router.post("/members")
 async def export_members(
-    body: MembersExport, session: SessionDep, _: User = Depends(require_permission("export.run", "member.view"))
+    body: MembersExport,
+    session: SessionDep,
+    scope: ScopeDep,
+    user: User = Depends(require_permission("export.run", "member.view")),
 ) -> Response:
-    fmt = body.fmt
-    stmt = member_list_query(body)
+    fmt, s = body.fmt, _scope(user, scope)
+    stmt = member_list_query(body, s)
     rows = []
     for m in (await session.execute(stmt.limit(MAX_ROWS))).scalars():
         a1 = m.applicants[0] if m.applicants else None
@@ -179,17 +195,23 @@ async def export_members(
                 **{f"cf_{k}": v for k, v in (m.custom_fields or {}).items()},
             }
         )
-    _log(session, "members", fmt, len(rows), _filters(body))
+    _log(session, "members", fmt, len(rows), _filters(body), _kind(s))
     return _render(rows, fmt, "members")
 
 
 @router.post("/payments")
 async def export_payments(
-    body: PaymentsExport, session: SessionDep, _: User = Depends(require_permission("export.run", "finance.view"))
+    body: PaymentsExport,
+    session: SessionDep,
+    scope: ScopeDep,
+    user: User = Depends(require_permission("export.run", "finance.view")),
 ) -> Response:
     fmt, date_from, date_to = body.fmt, body.date_from, body.date_to
     payment_type, member_id = body.payment_type, body.member_id
+    s = _scope(user, scope)
     stmt = select(Payment, Member.membership_number).join(Member, Member.id == Payment.member_id)
+    if s is not None:
+        stmt = stmt.where(by_member(s, Payment.member_id))
     if date_from:
         stmt = stmt.where(Payment.payment_date >= date_from)
     if date_to:
@@ -215,7 +237,7 @@ async def export_payments(
         }
         for p, num in (await session.execute(stmt.order_by(Payment.payment_date).limit(MAX_ROWS))).all()
     ]
-    _log(session, "payments", fmt, len(rows), _filters(body))
+    _log(session, "payments", fmt, len(rows), _filters(body), _kind(s))
     return _render(rows, fmt, "payments")
 
 
@@ -223,10 +245,14 @@ async def export_payments(
 async def export_reservations(
     body: ReservationsExport,
     session: SessionDep,
-    _: User = Depends(require_permission("export.run", "reservation.view")),
+    scope: ScopeDep,
+    user: User = Depends(require_permission("export.run", "reservation.view")),
 ) -> Response:
     fmt, status, check_in_from, check_in_to = body.fmt, body.status, body.check_in_from, body.check_in_to
+    s = _scope(user, scope)
     stmt = select(Reservation, Member.membership_number).join(Member, Member.id == Reservation.member_id)
+    if s is not None:
+        stmt = stmt.where(by_member(s, Reservation.member_id))
     if status:
         stmt = stmt.where(Reservation.status.in_(status))
     if check_in_from:
@@ -249,7 +275,7 @@ async def export_reservations(
         }
         for r, num in (await session.execute(stmt.limit(MAX_ROWS))).all()
     ]
-    _log(session, "reservations", fmt, len(rows), _filters(body))
+    _log(session, "reservations", fmt, len(rows), _filters(body), _kind(s))
     return _render(rows, fmt, "reservations")
 
 
@@ -257,10 +283,14 @@ async def export_reservations(
 async def export_entitlement(
     body: EntitlementExport,
     session: SessionDep,
-    _: User = Depends(require_permission("export.run", "entitlement.view")),
+    scope: ScopeDep,
+    user: User = Depends(require_permission("export.run", "entitlement.view")),
 ) -> Response:
     fmt, status = body.fmt, body.status
+    s = _scope(user, scope)
     stmt = select(Member).where(Member.deleted_at.is_(None))
+    if s is not None:
+        stmt = stmt.where(by_member(s, Member.id))
     if status:
         stmt = stmt.where(Member.status.in_(status))
     rows = []
@@ -282,7 +312,7 @@ async def export_entitlement(
                     "remaining": v.remaining,
                 }
             )
-    _log(session, "entitlement", fmt, len(rows), _filters(body))
+    _log(session, "entitlement", fmt, len(rows), _filters(body), _kind(s))
     return _render(rows, fmt, "entitlement")
 
 

@@ -14,6 +14,7 @@ from app.audit.models import ActivityLog
 from app.auth.models import User
 from app.core.errors import RuleViolation
 from app.core.repository import get_or_404
+from app.core.scope import Scope, by_member
 from app.correspondence import documents
 from app.correspondence.emailparse import ParsedEmail, parse_eml, parse_msg
 from app.correspondence.models import Call, Document, Email, EmailRecipient, EmailThread
@@ -166,8 +167,13 @@ async def add_call(session: AsyncSession, member_id: uuid.UUID, data: dict[str, 
     return c
 
 
-async def follow_up_calls(session: AsyncSession, until: date, staff_id: uuid.UUID | None) -> list[Call]:
-    q = select(Call).where(Call.deleted_at.is_(None), Call.next_action_done.is_(False), Call.next_action_date <= until)
+async def follow_up_calls(session: AsyncSession, until: date, staff_id: uuid.UUID | None, scope: Scope) -> list[Call]:
+    q = select(Call).where(
+        Call.deleted_at.is_(None),
+        Call.next_action_done.is_(False),
+        Call.next_action_date <= until,
+        by_member(scope, Call.member_id),
+    )
     if staff_id:
         q = q.where(Call.staff_id == staff_id)
     return list((await session.execute(q.order_by(Call.next_action_date))).scalars())

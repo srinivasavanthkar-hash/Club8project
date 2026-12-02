@@ -1,4 +1,3 @@
-import uuid
 from dataclasses import asdict
 from decimal import Decimal
 from typing import Any
@@ -11,6 +10,7 @@ from app.auth.models import User
 from app.core.db import TransactionalRoute
 from app.core.deps import SessionDep, require_permission
 from app.core.repository import get_or_404
+from app.core.scope import MemberId
 from app.core.timeutil import today_ist
 from app.entitlement import service
 from app.entitlement.models import EntitlementLedger
@@ -26,7 +26,7 @@ def _s(d: dict[str, Any]) -> dict[str, Any]:
 
 @router.get("/members/{member_id}/entitlement")
 async def entitlement(
-    member_id: uuid.UUID, session: SessionDep, _: User = Depends(require_permission("entitlement.view"))
+    member_id: MemberId, session: SessionDep, _: User = Depends(require_permission("entitlement.view"))
 ) -> dict[str, Any]:
     member = await get_or_404(session, Member, member_id, label="Member")
     today = today_ist()
@@ -62,7 +62,7 @@ async def entitlement(
 
 @router.get("/members/{member_id}/entitlement/ledger")
 async def ledger(
-    member_id: uuid.UUID, session: SessionDep, _: User = Depends(require_permission("entitlement.view"))
+    member_id: MemberId, session: SessionDep, _: User = Depends(require_permission("entitlement.view"))
 ) -> list[dict[str, Any]]:
     rows = (
         await session.execute(
@@ -94,7 +94,7 @@ class AdjustIn(BaseModel):
 
 @router.post("/members/{member_id}/entitlement/adjustments", status_code=201)
 async def adjust(
-    member_id: uuid.UUID,
+    member_id: MemberId,
     body: AdjustIn,
     session: SessionDep,
     user: User = Depends(require_permission("entitlement.adjust")),

@@ -4,12 +4,13 @@ import { UserPlus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { MasterEditor } from "@/components/admin/MasterData";
 import { type AdminUser, type OneTime, OneTimePasswordDialog, PendingAdminResets, UserRecoveryActions } from "@/components/admin/AccountRecovery";
+import { EditTeamAction, LeadsWithoutCompanyCard, ReassignMembersCard, RecordScopeCard } from "@/components/admin/RecordAccess";
 import { EditRolesAction, RoleChecklist, TwoFactorPolicyCard } from "@/components/admin/Roles";
 import { PageHeader } from "@/components/crm/Display";
 import { TableSkeleton } from "@/components/crm/States";
 import { StatusBadge } from "@/components/crm/StatusBadge";
 import { Table, Td, Th, THead, Tr } from "@/components/crm/Table";
-import { ErrorText, useCan } from "@/components/providers";
+import { ErrorText, useCan, useMaster } from "@/components/providers";
 import { Alert, Button, Card, Drawer, Field, Input, Select, Tabs } from "@/components/ui";
 import { api } from "@/lib/api";
 import { humanize } from "@/lib/format";
@@ -24,7 +25,7 @@ const MASTER = [
   ["holidays", "Holiday calendar"], ["settings", "Business-rule settings"], ["letter-templates", "Letter templates"],
   ["number-series", "Membership number series"],
 ] as const;
-type Role = { code: string; name: string; permissions: string[] };
+type Role = { code: string; name: string; record_scope: string; permissions: string[] };
 
 function PermissionMatrix({ roles, perms }: { roles: Role[]; perms: { code: string; description: string }[] }) {
   const qc = useQueryClient();
@@ -95,6 +96,8 @@ function FragmentGroup({ module, colSpan, children }: { module: string; colSpan:
 function UsersRoles() {
   const qc = useQueryClient();
   const can = useCan();
+  const companies = useMaster("companies");
+  const companyNames = (ids: string[]) => ids.map((i) => companies.data?.find((c) => c.id === i)?.name ?? "…").join(", ");
   const users = useQuery({ queryKey: ["users"], queryFn: () => api.get<AdminUser[]>("/admin/users"), enabled: can("admin.users") });
   const roles = useQuery({ queryKey: ["roles"], queryFn: () => api.get<Role[]>("/admin/roles"), enabled: can("admin.roles") });
   const perms = useQuery({ queryKey: ["perms"], queryFn: () => api.get<{ code: string; description: string }[]>("/admin/permissions"), enabled: can("admin.roles") });
@@ -122,7 +125,17 @@ function UsersRoles() {
               <tbody>{users.data.map((u) => (
                 <Tr key={u.id} tone={u.is_active ? undefined : "muted"}>
                   <Td><span className="font-mono">{u.username}</span></Td>
-                  <Td>{u.full_name}</Td>
+                  <Td>
+                    {u.full_name}
+                    {(u.reports_to_id || (u.company_ids ?? []).length > 0) && (
+                      <span className="block text-xs text-fg-subtle">
+                        {[
+                          u.reports_to_id && `Reports to ${users.data.find((x) => x.id === u.reports_to_id)?.full_name ?? "…"}`,
+                          (u.company_ids ?? []).length > 0 && companyNames(u.company_ids ?? []),
+                        ].filter(Boolean).join(" · ")}
+                      </span>
+                    )}
+                  </Td>
                   <Td><StatusBadge status={u.is_active ? "ACTIVE" : "INACTIVE"} size="sm" /></Td>
                   <Td>
                     <div className="flex flex-wrap gap-1">
@@ -139,6 +152,7 @@ function UsersRoles() {
                   <Td align="right">
                     <div className="flex flex-wrap justify-end gap-1">
                       {can("admin.roles") && <EditRolesAction user={u} />}
+                      <EditTeamAction user={u} />
                       <UserRecoveryActions user={u} onTemporary={setOneTime} />
                     </div>
                   </Td>
@@ -154,6 +168,7 @@ function UsersRoles() {
           {roles.data && perms.data ? <PermissionMatrix roles={roles.data} perms={perms.data} /> : <TableSkeleton rows={6} cols={6} />}
         </Card>
       )}
+      {can("admin.roles") && roles.data && <RecordScopeCard roles={roles.data} />}
       <Drawer
         open={creating}
         onClose={() => setCreating(false)}
@@ -173,16 +188,32 @@ function UsersRoles() {
   );
 }
 
+function Records() {
+  const can = useCan();
+  return (
+    <div className="flex flex-col gap-5">
+      {can("member.reassign") && <ReassignMembersCard />}
+      {can("admin.masterdata") && can("lead.update") && <LeadsWithoutCompanyCard />}
+    </div>
+  );
+}
+
 export default function AdminPage() {
+  const can = useCan();
   const [tab, setTab] = useState("access");
   const [slug, setSlug] = useState<string>("asf-rates");
   const label = MASTER.find(([s]) => s === slug)?.[1] ?? slug;
+  const tabs = [
+    { id: "access", label: "Users & roles" },
+    ...(can("member.reassign") || (can("admin.masterdata") && can("lead.update")) ? [{ id: "records", label: "Hand-overs & lead companies" }] : []),
+    { id: "master", label: "Master data & rates" },
+  ];
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Administration" description="Users, roles, master data and effective-dated rates." />
-      <Tabs label="Administration sections" tabs={[{ id: "access", label: "Users & roles" }, { id: "master", label: "Master data & rates" }]} active={tab} onChange={setTab} />
+      <PageHeader title="Administration" description="Users, roles, record access, master data and effective-dated rates." />
+      <Tabs label="Administration sections" tabs={tabs} active={tab} onChange={setTab} />
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-        {tab === "access" ? <UsersRoles /> : (
+        {tab === "access" ? <UsersRoles /> : tab === "records" ? <Records /> : (
           <div className="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
             <nav aria-label="Master data tables" className="hidden lg:block">
               <ul className="flex flex-col gap-0.5 rounded-lg border border-border bg-surface p-2">

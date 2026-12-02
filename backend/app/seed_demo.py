@@ -240,6 +240,15 @@ async def seed_demo(session: AsyncSession) -> None:
             u.totp_secret_enc = _fernet().encrypt(secret.encode()).decode()
             u.totp_enabled = True
     await session.flush()
+    # FICTITIOUS team (D-ACC-1): the sales and marketing users work for Club8, so a new lead's company is
+    # pre-filled; the salesperson reports to the team manager. Every role still sees all records by default.
+    users = {u.username: u for u in (await session.execute(select(User))).scalars()}
+    for username in ("demo.marketing", "demo.sales", "demo.team"):
+        if not users[username].companies:
+            users[username].companies = [club8]
+    if users["demo.sales"].reports_to_id is None:
+        users["demo.sales"].reports_to_id = users["demo.team"].id
+    await session.flush()
 
 
 async def main() -> None:

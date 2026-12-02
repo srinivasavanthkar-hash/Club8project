@@ -12,6 +12,7 @@ from app.core.db import TransactionalRoute
 from app.core.deps import SessionDep, require_permission
 from app.core.repository import get_or_404, paginate
 from app.core.schemas import Page, PageParams, StrList
+from app.core.scope import MemberId, ReservationId, ScopeDep, by_member
 from app.correspondence.models import Document, DocumentLink
 from app.entitlement import service as ent_service
 from app.finance import service as fin
@@ -39,7 +40,7 @@ SORTABLE = {
 
 @router.post("/members/{member_id}/reservations/quote", response_model=Quote)
 async def quote(
-    member_id: uuid.UUID,
+    member_id: MemberId,
     body: ReservationIn,
     session: SessionDep,
     _: User = Depends(require_permission("reservation.create")),
@@ -54,7 +55,7 @@ async def quote(
 
 @router.post("/members/{member_id}/reservations", response_model=ReservationOut, status_code=201)
 async def create(
-    member_id: uuid.UUID,
+    member_id: MemberId,
     body: ReservationIn,
     session: SessionDep,
     user: User = Depends(require_permission("reservation.create")),
@@ -73,9 +74,12 @@ class ReservationSearch(PageParams):
 
 @router.post("/reservations/search", response_model=Page[ReservationOut])
 async def search_reservations(
-    body: ReservationSearch, session: SessionDep, _: User = Depends(require_permission("reservation.view"))
+    body: ReservationSearch,
+    session: SessionDep,
+    scope: ScopeDep,
+    _: User = Depends(require_permission("reservation.view")),
 ) -> Page[ReservationOut]:
-    stmt = select(Reservation).where(Reservation.deleted_at.is_(None))
+    stmt = select(Reservation).where(Reservation.deleted_at.is_(None), by_member(scope, Reservation.member_id))
     if body.member_id:
         stmt = stmt.where(Reservation.member_id == body.member_id)
     if body.status:
@@ -95,7 +99,7 @@ async def search_reservations(
 
 @router.get("/reservations/{reservation_id}", response_model=ReservationDetail)
 async def get_reservation(
-    reservation_id: uuid.UUID, session: SessionDep, _: User = Depends(require_permission("reservation.view"))
+    reservation_id: ReservationId, session: SessionDep, _: User = Depends(require_permission("reservation.view"))
 ) -> ReservationDetail:
     r = await get_or_404(session, Reservation, reservation_id, label="Reservation")
     charges = (
@@ -165,7 +169,7 @@ async def get_reservation(
 
 @router.post("/reservations/{reservation_id}/status")
 async def change_status(
-    reservation_id: uuid.UUID,
+    reservation_id: ReservationId,
     body: StatusChangeIn,
     session: SessionDep,
     user: User = Depends(require_permission("reservation.status.change")),
@@ -185,7 +189,7 @@ class CancellationTermsIn(BaseModel):
 
 @router.post("/reservations/{reservation_id}/cancellation-terms")
 async def cancellation_terms(
-    reservation_id: uuid.UUID,
+    reservation_id: ReservationId,
     body: CancellationTermsIn,
     session: SessionDep,
     _: User = Depends(require_permission("reservation.status.change")),
@@ -200,7 +204,7 @@ async def cancellation_terms(
 
 @router.post("/reservations/{reservation_id}/reschedule", response_model=ReservationOut)
 async def reschedule(
-    reservation_id: uuid.UUID,
+    reservation_id: ReservationId,
     body: RescheduleIn,
     session: SessionDep,
     user: User = Depends(require_permission("reservation.update")),

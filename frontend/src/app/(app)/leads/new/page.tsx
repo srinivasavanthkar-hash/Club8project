@@ -1,7 +1,7 @@
 "use client";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { PageHeader } from "@/components/crm/Display";
@@ -14,6 +14,7 @@ import { mobileSchema, optionalMobile } from "@/lib/validation";
 import { FormDateField } from "@/components/DateField";
 
 const schema = z.object({
+  company_id: z.string().min(1, "Choose the company this lead is for"),
   prospect_name: z.string().trim().min(2, "Name is required"),
   mobile: mobileSchema,
   whatsapp_same_as_mobile: z.boolean(),
@@ -32,14 +33,30 @@ type V = z.infer<typeof schema>;
 export default function NewLeadPage() {
   const router = useRouter();
   const venues = useMaster("venues");
+  const companies = useMaster("companies");
   const staff = useStaff();
   const [err, setErr] = useState<unknown>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const { register, control, handleSubmit, watch, formState: { errors, isSubmitting } } = useForm<V>({
+  const { register, control, handleSubmit, watch, getValues, setValue, formState: { errors, isSubmitting } } = useForm<V>({
     resolver: zodResolver(schema),
-    defaultValues: { whatsapp_same_as_mobile: true, email: "" },
+    defaultValues: { company_id: "", whatsapp_same_as_mobile: true, email: "" },
     mode: "onTouched",
   });
+  // Company: pre-filled with the salesperson's (or, without one, the user's own) company when they work for exactly
+  // one; a company chosen by hand is never overwritten (D-ACC-1).
+  const salesperson = watch("salesperson_id");
+  const chosenByHand = useRef(false);
+  useEffect(() => {
+    let stale = false;
+    api.get<{ company_id: string | null }>("/leads/default-company", salesperson ? { salesperson_id: salesperson } : undefined)
+      .then((r) => {
+        if (stale || chosenByHand.current) return;
+        if (r.company_id) setValue("company_id", r.company_id);
+        else if (companies.data?.length === 1) setValue("company_id", companies.data[0]!.id);
+      })
+      .catch(() => undefined);
+    return () => { stale = true; };
+  }, [salesperson, companies.data, setValue]);
   const onSubmit = handleSubmit(async (v) => {
     setErr(null);
     try {
@@ -50,14 +67,30 @@ export default function NewLeadPage() {
       setErr(e);
     }
   });
+  // Saved before the pre-fill answered (slow network, quick typist): look the default up once more first.
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!getValues("company_id") && !chosenByHand.current) {
+      const sp = getValues("salesperson_id");
+      const r = await api.get<{ company_id: string | null }>("/leads/default-company", sp ? { salesperson_id: sp } : undefined).catch(() => null);
+      if (r?.company_id) setValue("company_id", r.company_id);
+    }
+    await onSubmit();
+  };
   useSaveShortcut(() => formRef.current?.requestSubmit());
   const dup = err instanceof ApiError && err.code === "ProbableDuplicate";
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 pb-24 sm:pb-0">
       <PageHeader title="New street lead" description="Capture the prospect now; details can be completed at follow-up." />
-      <form method="post" ref={formRef} onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+      <form method="post" ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-4">
         <Card title="Prospect">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="Company" htmlFor="co" required error={errors.company_id?.message} hint="The brand this prospect is being offered">
+              <Select id="co" {...register("company_id", { onChange: () => { chosenByHand.current = true; } })}>
+                <option value="">Select…</option>
+                {companies.data?.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </Select>
+            </Field>
             <Field label="Prospect name" htmlFor="n" required error={errors.prospect_name?.message} className="sm:col-span-2">
               <Input id="n" autoComplete="off" autoCapitalize="words" {...register("prospect_name")} />
             </Field>

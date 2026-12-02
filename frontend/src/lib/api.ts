@@ -8,7 +8,8 @@ export type Problem = {
   detail: string;
   code: string;
   errors?: { loc: (string | number)[]; msg: string; type?: string }[];
-  matches?: { ref: string; kind: string; reasons: string[]; id?: string | null }[];
+  // a match outside the user's record scope has no ref or id, only its kind and reasons (D-ACC-1)
+  matches?: { ref: string | null; kind: string; reasons: string[]; id?: string | null; outside_scope?: boolean }[];
   blockers?: string[];
   warnings?: string[];
   [k: string]: unknown;

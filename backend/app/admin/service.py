@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.admin import models as m
 from app.audit import service as audit
-from app.auth.models import Permission, Role, User
+from app.auth.models import RECORD_SCOPE_LABELS, RECORD_SCOPES, Permission, Role, User
 from app.auth.policy import policy_problems, remember
 from app.auth.recovery import TemporaryPassword, issue_temporary_password
 from app.core.errors import Conflict, NotFound, OverrideRequired, RuleViolation
@@ -360,6 +360,7 @@ async def create_user(
         email=email,
         mobile=mobile,
         roles=roles,
+        companies=[],
         must_change_password=password is None,
     )
     session.add(u)
@@ -443,6 +444,7 @@ async def set_role_permissions(session: AsyncSession, role_code: str, perm_codes
     perms = list((await session.execute(select(Permission).where(Permission.code.in_(perm_codes)))).scalars())
     if len(perms) != len(set(perm_codes)):
         raise RuleViolation("Unknown permission code", code="UnknownPermission")
+    _check_all_records_only(role, role.record_scope, set(perm_codes))
     before = sorted(p.code for p in role.permissions)
     role.permissions = perms
     audit.record(
@@ -455,6 +457,130 @@ async def set_role_permissions(session: AsyncSession, role_code: str, perm_codes
         changes={"permissions": [before, sorted(perm_codes)]},
     )
     return role
+
+
+# ---------------------------------------------------------------- record-level access (D-ACC-1)
+# Permissions that reach every record whatever the role's scope: only for roles that see all records.
+ALL_RECORDS_ONLY = {
+    "auditlog.view": "the activity log, which is not limited by record scope",
+    "export.all": "exporting all records",
+}
+
+
+def _check_all_records_only(role: Role, scope: str, perm_codes: set[str]) -> None:
+    clash = sorted(set(ALL_RECORDS_ONLY) & perm_codes)
+    if scope != "ALL" and clash:
+        what = "; ".join(f"{c} ({ALL_RECORDS_ONLY[c]})" for c in clash)
+        raise RuleViolation(
+            f"{', '.join(clash)} can only be given to a role that sees all records. Role {role.name} is set to "
+            f'"{RECORD_SCOPE_LABELS[scope]}". It would give: {what}. Set the role to "All records" first, or '
+            f"leave {'these permissions' if len(clash) > 1 else 'this permission'} out.",
+            code="NeedsAllRecords",
+            extra={"permissions": clash},
+        )
+
+
+async def set_role_scope(session: AsyncSession, role_code: str, scope: str, reason: str) -> Role:
+    role = (await session.execute(select(Role).where(Role.code == role_code))).scalar_one_or_none()
+    if role is None:
+        raise NotFound("Role not found")
+    if scope not in RECORD_SCOPES:
+        raise RuleViolation("Unknown record scope", code="UnknownScope")
+    _check_all_records_only(role, scope, {p.code for p in role.permissions})
+    before = role.record_scope
+    if before == scope:
+        return role
+    role.record_scope = scope
+    audit.record(
+        session,
+        "PERMISSION_CHANGE",
+        f'Record scope for role {role.code} changed from "{RECORD_SCOPE_LABELS[before]}" to '
+        f'"{RECORD_SCOPE_LABELS[scope]}" (reason: {reason})',
+        entity_type="roles",
+        entity_id=role.id,
+        entity_ref=role.code,
+        changes={"record_scope": [before, scope]},
+    )
+    return role
+
+
+async def set_user_team(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    reports_to_id: uuid.UUID | None,
+    company_ids: list[uuid.UUID],
+    reason: str,
+) -> tuple[User, list[str]]:
+    """A user's "Reports to" and company links. A cycle in "Reports to" is refused. Returns warnings, such as a user
+    whose role is "Own company only" but who has no company linked (they would see no records)."""
+    from app.core.scope import reports_below, role_scope
+
+    u = await session.get(User, user_id)
+    if u is None:
+        raise NotFound("User not found")
+    if reports_to_id is not None:
+        if reports_to_id == u.id:
+            raise RuleViolation("A user can't report to themselves.", code="ReportsToCycle")
+        manager = await session.get(User, reports_to_id)
+        if manager is None:
+            raise RuleViolation("Unknown user for Reports to.", code="UnknownUser")
+        if reports_to_id in await reports_below(session, u.id):
+            raise RuleViolation(
+                f"{manager.full_name} already reports to {u.full_name} (directly or through others), so "
+                f"{u.full_name} can't report to {manager.full_name}: that would make a loop.",
+                code="ReportsToCycle",
+            )
+    companies = list((await session.execute(select(m.Company).where(m.Company.id.in_(company_ids)))).scalars())
+    if len(companies) != len(set(company_ids)):
+        raise RuleViolation("Unknown company.", code="UnknownCompany")
+    before = {"reports_to_id": u.reports_to_id, "companies": sorted(c.code for c in u.companies)}
+    after = {"reports_to_id": reports_to_id, "companies": sorted(c.code for c in companies)}
+    if before != after:
+        session.info["reason"] = reason
+        u.reports_to_id = reports_to_id
+        u.companies = companies
+        audit.record(
+            session,
+            "PERMISSION_CHANGE",
+            f"Team and companies for {u.username} changed (reason: {reason})",
+            entity_type="users",
+            entity_id=u.id,
+            entity_ref=u.username,
+            changes={k: [before[k], after[k]] for k in before if before[k] != after[k]},
+        )
+    warnings = []
+    if role_scope(u) == "COMPANY" and not companies:
+        warnings.append(
+            f'{u.full_name}\'s role is set to "Own company only" and no company is linked: they will see no records.'
+        )
+    return u, warnings
+
+
+async def leads_without_company(session: AsyncSession, scope: Any, limit: int = 500) -> list[dict[str, Any]]:
+    from app.core.scope import lead_filter
+    from app.leads.models import Lead
+
+    rows = (
+        await session.execute(
+            select(Lead, User.full_name)
+            .join(User, User.id == Lead.salesperson_id, isouter=True)
+            .where(Lead.company_id.is_(None), Lead.deleted_at.is_(None), lead_filter(scope))
+            .order_by(Lead.entry_date.desc(), Lead.lead_number.desc())
+            .limit(limit)
+        )
+    ).all()
+    return [
+        {
+            "id": ld.id,
+            "lead_number": ld.lead_number,
+            "prospect_name": ld.prospect_name,
+            "entry_date": ld.entry_date,
+            "status": ld.status,
+            "salesperson": sp,
+            "version": ld.version,
+        }
+        for ld, sp in rows
+    ]
 
 
 async def effective_rate(session: AsyncSession, model: type[Any], on: date, **match: Any) -> Any:

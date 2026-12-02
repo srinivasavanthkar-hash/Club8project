@@ -109,6 +109,20 @@ Still outside this repository: `docs/BUILD_PROMPT.md` Section 3.1 (the file was 
 | Duplicate detection after the change | ✓ | `tests/integration/test_member_duplicates.py`: a new member sharing only name + DOB, only mobile, only email or only PAN with an existing member is flagged with exactly that reason and the record's id; same name with another DOB, or the same Aadhaar alone, is not a duplicate |
 | Checked on the demo stack (01-12-2026) | ✓ | Migration 0010 on the Docker demo database: 1 Aadhaar hash cleared (no ciphertext stored), setting removed, one log entry, masked digits and PAN rows unchanged (fingerprints), chain intact (155 entries). Browser network log (HAR, 274 requests): name and phone searches in global search, members and leads lists and a members export; neither appears in any URL or Referer; both exports downloaded with the right rows |
 
+## Next phase, Phase 3: record-level access (branch `feature/record-access`, 01-12-2026)
+| Item | Done | Notes |
+|---|---|---|
+| Scope per role | ✓ | All records / Own company only / Own team / Own records only; widest of a user's roles; every role defaults to All records (OPEN_QUESTIONS 54–56). Admin → Users & roles → "Who sees which records", with a logged reason. D-ACC-1 |
+| One rule everywhere | ✓ | `app/core/scope.py`: lists, global search, dashboard, follow-ups, finance totals and dashboard, every member page and tab, records by id (payment, instalment, reservation, KYC, email, call, document), generic history, exports. "Not found" outside the scope. Route test fails on any route that touches records without it |
+| Reports to and companies | ✓ | Per user (Admin → Team…); a loop is refused with a plain message; warning when an "Own company only" user has no company |
+| Company on leads | ✓ | Required for new leads (pre-filled from the salesperson's or user's only company, also at save time), never cleared; older leads: salesperson, their managers and All-records users only; Admin "Leads without a company" and "Set company" on the lead |
+| Activity log guard | ✓ | Activity log unscoped; `auditlog.view` and new `export.all` refused for roles that aren't All records, both ways |
+| Hand-overs | ✓ | RM change applies at once (logged); `member.reassign` bulk hand-over with a reason (per-member history + summary entry) |
+| Exports | ✓ | Follow the scope unless `export.all` (ADMIN, MANAGEMENT); the export log records the scope |
+| Duplicate warnings | ✓ | Still checked across all records; a match outside the scope shows only kind and reasons |
+| Migration 0011 | ✓ | `roles.record_scope` (CHECK), `users.reports_to_id`, `user_companies`, `leads.company_id`, the two permissions for ADMIN and MANAGEMENT; idempotent; tested on an existing database |
+| Tests | ✓ | Backend matrix (7 users, 4 scopes: lists, search, 15 member tabs, records by id, dashboard, follow-ups, exports; hand-over; duplicates), admin rules, migration, route guard; vitest duplicate warning; Playwright `record-scope.spec.ts` (own project, after the others, restores the role) |
+
 ## CI incidents
 | Date | What happened | Fix |
 |---|---|---|

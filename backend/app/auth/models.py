@@ -1,10 +1,24 @@
 import uuid
 from datetime import datetime
+from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, Table, Text, func
+from sqlalchemy import Boolean, CheckConstraint, Column, ForeignKey, Integer, String, Table, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base, Timestamps, UUIDPk, Versioned, utcnow
+
+if TYPE_CHECKING:
+    from app.admin.models import Company
+
+# Which records a role's users see (docs/DECISIONS.md D-ACC-1). Widest first; a user with several roles gets the
+# widest of them.
+RECORD_SCOPES = ("ALL", "COMPANY", "TEAM", "OWN")
+RECORD_SCOPE_LABELS = {
+    "ALL": "All records",
+    "COMPANY": "Own company only",
+    "TEAM": "Own team",
+    "OWN": "Own records only",
+}
 
 user_roles = Table(
     "user_roles",
@@ -17,6 +31,13 @@ role_permissions = Table(
     Base.metadata,
     Column("role_id", ForeignKey("roles.id", ondelete="CASCADE"), primary_key=True),
     Column("permission_id", ForeignKey("permissions.id", ondelete="CASCADE"), primary_key=True),
+)
+# The companies (Club8, K8) a user works for; "Own company only" shows those companies' records.
+user_companies = Table(
+    "user_companies",
+    Base.metadata,
+    Column("user_id", ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    Column("company_id", ForeignKey("companies.id", ondelete="CASCADE"), primary_key=True),
 )
 
 
@@ -33,7 +54,10 @@ class Role(Base, UUIDPk, Timestamps, Versioned):
     code: Mapped[str] = mapped_column(String(50), unique=True)
     name: Mapped[str] = mapped_column(String(100))
     is_system: Mapped[bool] = mapped_column(Boolean, default=False)
+    record_scope: Mapped[str] = mapped_column(String(20), default="ALL", server_default="ALL")
     permissions: Mapped[list[Permission]] = relationship(secondary=role_permissions, lazy="selectin")
+
+    __table_args__ = (CheckConstraint(f"record_scope IN {RECORD_SCOPES!r}", name="record_scope"),)
 
 
 class User(Base, UUIDPk, Timestamps, Versioned):
@@ -62,7 +86,10 @@ class User(Base, UUIDPk, Timestamps, Versioned):
     last_login_at: Mapped[datetime | None] = mapped_column()
     # Extension point (OPEN_QUESTIONS #17): Entra ID object id for OIDC sign-in.
     external_subject: Mapped[str | None] = mapped_column(String(255), unique=True)
+    # "Reports to": the user's manager. "Own team" covers everyone below a user in this chain (cycles are refused).
+    reports_to_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
     roles: Mapped[list[Role]] = relationship(secondary=user_roles, lazy="selectin")
+    companies: Mapped[list["Company"]] = relationship(secondary=user_companies, lazy="selectin")
 
     def permission_codes(self) -> set[str]:
         return {p.code for r in self.roles for p in r.permissions}

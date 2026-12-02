@@ -10,8 +10,10 @@ from app.audit.models import RecordVersion
 from app.auth.models import User
 from app.core.db import TransactionalRoute
 from app.core.deps import SessionDep, require_permission
+from app.core.errors import NotFound
 from app.core.repository import get_or_404, paginate
 from app.core.schemas import Page, PageParams, SearchText, StrList
+from app.core.scope import KycId, LeadId, MemberId, Scope, ScopeDep, can_see_member, lead_filter, member_filter
 from app.leads.models import Lead
 from app.members import duplicates, service
 from app.members.models import Member, MemberApplicant, MemberStatusHistory
@@ -68,8 +70,11 @@ class MemberSearch(MemberFilters, PageParams):
     pass
 
 
-def member_list_query(f: MemberFilters) -> Select[Any]:
+def member_list_query(f: MemberFilters, scope: Scope | None) -> Select[Any]:
+    """`scope=None` only for a full export by a user with export.all."""
     stmt = select(Member).where(Member.deleted_at.is_(None))
+    if scope is not None:
+        stmt = stmt.where(member_filter(scope))
     if f.q:
         stmt = stmt.where(member_search_clause(f.q))
     if f.status:
@@ -90,11 +95,33 @@ def member_list_query(f: MemberFilters) -> Select[Any]:
 
 @router.post("/members/search", response_model=Page[MemberListItem])
 async def search_members(
-    body: MemberSearch, session: SessionDep, _: User = Depends(require_permission("member.view"))
+    body: MemberSearch, session: SessionDep, scope: ScopeDep, _: User = Depends(require_permission("member.view"))
 ) -> Page[MemberListItem]:
     """The members list: filters, paging and sort in the body (POST, so typed names and numbers stay out of URLs)."""
-    items, total = await paginate(session, member_list_query(body), body, SORTABLE, [Member.purchase_date.desc()])
+    items, total = await paginate(
+        session, member_list_query(body, scope), body, SORTABLE, [Member.purchase_date.desc()]
+    )
     return Page(items=[_item(m) for m in items], total=total, page=body.page, page_size=body.page_size)
+
+
+class ReassignIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    from_user_id: uuid.UUID
+    to_user_id: uuid.UUID
+    member_ids: list[uuid.UUID] | None = Field(None, max_length=5000)  # None: all of from_user's members
+    reason: str = Field(min_length=5, max_length=500)
+
+
+@router.post("/members/reassign")
+async def reassign(
+    body: ReassignIn, session: SessionDep, scope: ScopeDep, user: User = Depends(require_permission("member.reassign"))
+) -> dict[str, Any]:
+    """Bulk hand-over to another relationship manager, within the user's own record scope (D-ACC-1)."""
+    moved = await service.reassign(
+        session, scope, body.from_user_id, body.to_user_id, body.member_ids, body.reason.strip(), user
+    )
+    return {"count": len(moved), "membership_numbers": [m.membership_number for m in moved]}
 
 
 @router.post("/members", response_model=MemberOut, status_code=201)
@@ -135,14 +162,14 @@ async def number_series(
 
 @router.get("/leads/{lead_id}/conversion-prefill")
 async def prefill(
-    lead_id: uuid.UUID, session: SessionDep, _: User = Depends(require_permission("lead.convert"))
+    lead_id: LeadId, session: SessionDep, _: User = Depends(require_permission("lead.convert"))
 ) -> dict[str, Any]:
     return service.prefill_from_lead(await get_or_404(session, Lead, lead_id, label="Lead"))
 
 
 @router.post("/leads/{lead_id}/convert", response_model=MemberOut, status_code=201)
 async def convert(
-    lead_id: uuid.UUID,
+    lead_id: LeadId,
     body: MemberIn,
     session: SessionDep,
     user: User = Depends(require_permission("lead.convert", "member.create")),
@@ -160,8 +187,9 @@ class DuplicateCheckIn(BaseModel):
 
 @router.post("/duplicates/check")
 async def duplicate_check(
-    body: DuplicateCheckIn, session: SessionDep, _: User = Depends(require_permission("lead.view"))
+    body: DuplicateCheckIn, session: SessionDep, scope: ScopeDep, _: User = Depends(require_permission("lead.view"))
 ) -> list[dict[str, Any]]:
+    """Checks across all records; a match outside the user's scope shows only its kind and reasons."""
     dobs = body.dobs + [None] * (len(body.names) - len(body.dobs))
     matches = await duplicates.check(
         session,
@@ -170,21 +198,19 @@ async def duplicate_check(
         email=body.email,
         pans=body.pans,
     )
-    return [
-        {"ref": m.ref, "kind": m.kind, "reasons": list(m.reasons), "hard": m.hard, "id": m.record_id} for m in matches
-    ]
+    return await duplicates.describe(session, scope, matches)
 
 
 @router.get("/members/{member_id}", response_model=MemberOut)
 async def get_member(
-    member_id: uuid.UUID, session: SessionDep, _: User = Depends(require_permission("member.view"))
+    member_id: MemberId, session: SessionDep, _: User = Depends(require_permission("member.view"))
 ) -> MemberOut:
     return MemberOut.model_validate(await get_or_404(session, Member, member_id, label="Member"))
 
 
 @router.patch("/members/{member_id}", response_model=MemberOut)
 async def update_member(
-    member_id: uuid.UUID,
+    member_id: MemberId,
     body: MemberPatch,
     session: SessionDep,
     user: User = Depends(require_permission("member.update")),
@@ -194,7 +220,7 @@ async def update_member(
 
 @router.get("/members/{member_id}/approval-check", response_model=ApprovalCheck)
 async def approval_check(
-    member_id: uuid.UUID, session: SessionDep, _: User = Depends(require_permission("member.view"))
+    member_id: MemberId, session: SessionDep, _: User = Depends(require_permission("member.view"))
 ) -> ApprovalCheck:
     m = await get_or_404(session, Member, member_id, label="Member")
     b = await service.approval_blockers(session, m) if m.status == "PENDING_APPROVAL" else [f"Status is {m.status}"]
@@ -207,7 +233,7 @@ class ApproveIn(BaseModel):
 
 @router.post("/members/{member_id}/approve", response_model=MemberOut)
 async def approve(
-    member_id: uuid.UUID,
+    member_id: MemberId,
     body: ApproveIn,
     session: SessionDep,
     user: User = Depends(require_permission("member.approve")),
@@ -217,7 +243,7 @@ async def approve(
 
 @router.post("/members/{member_id}/status", response_model=MemberOut)
 async def change_status(
-    member_id: uuid.UUID,
+    member_id: MemberId,
     body: StatusIn,
     session: SessionDep,
     user: User = Depends(require_permission("member.status.change")),
@@ -227,7 +253,7 @@ async def change_status(
 
 @router.get("/members/{member_id}/status-history")
 async def status_history(
-    member_id: uuid.UUID, session: SessionDep, _: User = Depends(require_permission("member.view"))
+    member_id: MemberId, session: SessionDep, _: User = Depends(require_permission("member.view"))
 ) -> list[dict[str, Any]]:
     rows = (
         await session.execute(
@@ -244,7 +270,7 @@ async def status_history(
 
 @router.post("/kyc/{kyc_id}/reveal", response_model=KycReveal)
 async def reveal(
-    kyc_id: uuid.UUID, session: SessionDep, user: User = Depends(require_permission("kyc.view_full"))
+    kyc_id: KycId, session: SessionDep, user: User = Depends(require_permission("kyc.view_full"))
 ) -> KycReveal:
     t, v = await service.reveal_kyc(session, kyc_id, user)
     return KycReveal(id_type=t, value=v)
@@ -252,9 +278,32 @@ async def reveal(
 
 @router.get("/history/{table}/{record_id}")
 async def record_history(
-    table: str, record_id: str, session: SessionDep, _: User = Depends(require_permission("member.view"))
+    table: str,
+    record_id: str,
+    session: SessionDep,
+    scope: ScopeDep,
+    _: User = Depends(require_permission("member.view")),
 ) -> list[dict[str, Any]]:
-    """Correction history of any business record: old/new values, who, when, reason."""
+    """Correction history of any business record: old/new values, who, when, reason. Outside "All records", only
+    the history of a member's records (or a lead) the user may see; anything else is "not found"."""
+    if not scope.all:
+        ok: bool
+        if table == "leads":
+            ok = (
+                await session.execute(select(Lead.id).where(Lead.id == _uuid_or_none(record_id), lead_filter(scope)))
+            ).first() is not None
+        else:
+            mids = {
+                r[0]
+                for r in await session.execute(
+                    select(RecordVersion.member_id)
+                    .where(RecordVersion.table_name == table, RecordVersion.record_id == record_id)
+                    .distinct()
+                )
+            }
+            ok = len(mids) == 1 and await can_see_member(session, scope, next(iter(mids)))
+        if not ok:
+            raise NotFound("Record not found")
     rows = (
         await session.execute(
             select(RecordVersion)
@@ -277,7 +326,7 @@ async def record_history(
 
 @router.get("/members/{member_id}/history")
 async def member_history(
-    member_id: uuid.UUID, session: SessionDep, _: User = Depends(require_permission("member.view"))
+    member_id: MemberId, session: SessionDep, _: User = Depends(require_permission("member.view"))
 ) -> list[dict[str, Any]]:
     """History tab: every versioned change to this member and its child records."""
     rows = (
@@ -301,6 +350,13 @@ async def member_history(
         }
         for r in rows
     ]
+
+
+def _uuid_or_none(v: str) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(v)
+    except ValueError:
+        return None
 
 
 __all__ = ["MemberApplicant", "router"]

@@ -76,10 +76,12 @@ async def run_demo(c: Client, seed: int | None = None) -> dict[str, Any]:
     # ---- 1. Lead -> ATTENDED -> convert (Premium / Red / Studio / 7 nights / 10 years / EMI)
     await c.login("demo.marketing")
     venue = await master(c, "venues", "DEMO-MALL")
+    club8 = await master(c, "companies", "CLUB8")
     lead = _ok(
         await c.post(
             "/api/v1/leads",
             json={
+                "company_id": club8["id"],
                 "prospect_name": name,
                 "mobile": mobile,
                 "whatsapp_same_as_mobile": True,

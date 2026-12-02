@@ -17,6 +17,8 @@ import { cn } from "@/lib/utils";
 export type AdminUser = {
   id: string; username: string; full_name: string; is_active: boolean; roles: string[];
   totp_enabled: boolean; must_change_password: boolean; must_enroll_totp: boolean; locked: boolean; has_email: boolean;
+  // optional: absent from older recorded API data (e2e fixtures)
+  reports_to_id?: string | null; company_ids?: string[]; record_scope?: string;
 };
 type ResetOut = {
   status: "RESET" | "LINK_SENT" | "PENDING_APPROVAL"; link_sent_to: string | null; temporary_password: string | null; expires_at: string | null;

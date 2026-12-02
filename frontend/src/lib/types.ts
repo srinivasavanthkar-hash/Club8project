@@ -28,6 +28,7 @@ export type Lead = {
   venue_id: string | null;
   opc_name: string | null;
   salesperson_id: string | null;
+  company_id: string | null; // required for new leads; older ones may have none (D-ACC-1)
   follow_up_date: string | null;
   status: string;
   presentation_at: string | null;

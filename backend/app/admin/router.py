@@ -8,10 +8,11 @@ from sqlalchemy import select
 
 from app.admin import service
 from app.auth import recovery
-from app.auth.models import Permission, Role, User
+from app.auth.models import RECORD_SCOPE_LABELS, RECORD_SCOPES, Permission, Role, User
 from app.core.db import TransactionalRoute
 from app.core.deps import CurrentUser, SessionDep, has_permission, require_permission
 from app.core.errors import DomainError, Forbidden, NotFound
+from app.core.scope import ScopeDep, role_scope
 from app.core.timeutil import real_now_utc
 
 router = APIRouter(route_class=TransactionalRoute, prefix="/admin", tags=["admin"])
@@ -126,10 +127,16 @@ class UserOut(BaseModel):
     must_enroll_totp: bool = False
     locked: bool = False
     has_email: bool = False
+    reports_to_id: uuid.UUID | None = None
+    company_ids: list[uuid.UUID] = []
+    record_scope: str = "ALL"  # the widest scope of the user's roles (D-ACC-1)
 
 
 def _user_out(u: User) -> UserOut:
     return UserOut(
+        reports_to_id=u.reports_to_id,
+        company_ids=sorted(c.id for c in u.companies),
+        record_scope=role_scope(u),
         id=u.id,
         username=u.username,
         full_name=u.full_name,
@@ -355,10 +362,65 @@ async def set_active(
     return _user_out(u)
 
 
+class TeamIn(ReasonIn):
+    reports_to_id: uuid.UUID | None = None
+    company_ids: list[uuid.UUID] = []
+
+
+class TeamOut(UserOut):
+    warnings: list[str] = []
+
+
+@router.put("/users/{user_id}/team", response_model=TeamOut)
+async def set_team(
+    user_id: uuid.UUID, body: TeamIn, session: SessionDep, _: User = Depends(require_permission("admin.users"))
+) -> TeamOut:
+    """ "Reports to" (a loop is refused) and the companies the user works for (D-ACC-1)."""
+    u, warnings = await service.set_user_team(session, user_id, body.reports_to_id, body.company_ids, body.reason)
+    return TeamOut(**_user_out(u).model_dump(), warnings=warnings)
+
+
 @router.get("/roles")
 async def list_roles(session: SessionDep, _: User = Depends(require_permission("admin.roles"))) -> list[dict[str, Any]]:
     roles = (await session.execute(select(Role).order_by(Role.code))).scalars()
-    return [{"code": r.code, "name": r.name, "permissions": sorted(p.code for p in r.permissions)} for r in roles]
+    return [
+        {
+            "code": r.code,
+            "name": r.name,
+            "record_scope": r.record_scope,
+            "permissions": sorted(p.code for p in r.permissions),
+        }
+        for r in roles
+    ]
+
+
+@router.get("/record-scopes")
+async def record_scopes(_: CurrentUser) -> dict[str, Any]:
+    """The scopes a role can have, widest first, and the permissions kept for "All records" roles."""
+    return {
+        "scopes": [{"code": c, "label": RECORD_SCOPE_LABELS[c]} for c in RECORD_SCOPES],
+        "all_records_only": sorted(service.ALL_RECORDS_ONLY),
+    }
+
+
+class ScopeIn(ReasonIn):
+    record_scope: Literal["ALL", "COMPANY", "TEAM", "OWN"]
+
+
+@router.put("/roles/{code}/scope")
+async def set_scope(
+    code: str, body: ScopeIn, session: SessionDep, _: User = Depends(require_permission("admin.roles"))
+) -> dict[str, Any]:
+    r = await service.set_role_scope(session, code, body.record_scope, body.reason)
+    return {"code": r.code, "record_scope": r.record_scope}
+
+
+@router.get("/leads-without-company")
+async def leads_without_company(
+    session: SessionDep, scope: ScopeDep, _: User = Depends(require_permission("admin.masterdata", "lead.update"))
+) -> list[dict[str, Any]]:
+    """Leads saved before a company was required, so they can be given one (D-ACC-1)."""
+    return await service.leads_without_company(session, scope)
 
 
 @router.get("/permissions")

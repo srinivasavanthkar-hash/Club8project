@@ -16,6 +16,7 @@ PERMISSIONS: dict[str, str] = {
     "member.status.change": "Change member status",
     "member.terminate": "Terminate memberships",
     "member.duplicate_override": "Save member despite duplicate",
+    "member.reassign": "Reassign members to another relationship manager in bulk",
     "kyc.view_full": "View full KYC numbers and download KYC documents",
     # finance
     "finance.view": "View finance",
@@ -42,6 +43,7 @@ PERMISSIONS: dict[str, str] = {
     "auditlog.view": "View activity log",
     "auditlog.verify": "Verify activity log integrity",
     "export.run": "Run exports",
+    "export.all": "Export all records, beyond the role's record scope",
     "admin.users": "Manage users",
     "user.reset_password": "Reset another user's password (system-generated temporary password)",
     "user.reset_2fa": "Reset another user's two-step verification",

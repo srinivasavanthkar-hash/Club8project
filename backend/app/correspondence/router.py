@@ -12,6 +12,7 @@ from app.core.db import TransactionalRoute
 from app.core.deps import SessionDep, require_permission
 from app.core.errors import RuleViolation
 from app.core.repository import get_or_404
+from app.core.scope import CallId, DocumentId, EmailId, MemberId, ReservationId, ScopeDep
 from app.core.timeutil import today_ist
 from app.core.validators import normalize_phone
 from app.correspondence import documents, letters, service
@@ -55,7 +56,7 @@ def _email_out(e: Email) -> dict[str, Any]:
 
 @router.post("/members/{member_id}/emails", status_code=201)
 async def add_email(
-    member_id: uuid.UUID,
+    member_id: MemberId,
     body: EmailIn,
     session: SessionDep,
     user: User = Depends(require_permission("correspondence.create")),
@@ -86,7 +87,7 @@ async def add_email(
 
 @router.post("/members/{member_id}/emails/import", status_code=201)
 async def import_email(
-    member_id: uuid.UUID,
+    member_id: MemberId,
     session: SessionDep,
     file: UploadFile = File(...),
     direction: Literal["INCOMING", "OUTGOING"] = Form(...),
@@ -105,7 +106,7 @@ async def import_email(
 
 @router.get("/members/{member_id}/email-threads")
 async def threads(
-    member_id: uuid.UUID, session: SessionDep, _: User = Depends(require_permission("correspondence.view"))
+    member_id: MemberId, session: SessionDep, _: User = Depends(require_permission("correspondence.view"))
 ) -> list[dict[str, Any]]:
     ts = (await session.execute(select(EmailThread).where(EmailThread.member_id == member_id))).scalars().all()
     es = (
@@ -141,7 +142,7 @@ class MoveIn(BaseModel):
 
 @router.post("/emails/{email_id}/thread")
 async def add_to_thread(
-    email_id: uuid.UUID,
+    email_id: EmailId,
     body: MoveIn,
     session: SessionDep,
     user: User = Depends(require_permission("correspondence.create")),
@@ -191,7 +192,7 @@ def _call_out(c: Call) -> dict[str, Any]:
 
 @router.post("/members/{member_id}/calls", status_code=201)
 async def add_call(
-    member_id: uuid.UUID,
+    member_id: MemberId,
     body: CallIn,
     session: SessionDep,
     user: User = Depends(require_permission("correspondence.create")),
@@ -203,7 +204,7 @@ async def add_call(
 
 @router.get("/members/{member_id}/calls")
 async def list_calls(
-    member_id: uuid.UUID, session: SessionDep, _: User = Depends(require_permission("correspondence.view"))
+    member_id: MemberId, session: SessionDep, _: User = Depends(require_permission("correspondence.view"))
 ) -> list[dict[str, Any]]:
     rows = (
         await session.execute(
@@ -215,14 +216,17 @@ async def list_calls(
 
 @router.get("/calls/follow-ups")
 async def call_follow_ups(
-    session: SessionDep, _: User = Depends(require_permission("correspondence.view")), staff_id: uuid.UUID | None = None
+    session: SessionDep,
+    scope: ScopeDep,
+    _: User = Depends(require_permission("correspondence.view")),
+    staff_id: uuid.UUID | None = None,
 ) -> list[dict[str, Any]]:
-    return [_call_out(c) for c in await service.follow_up_calls(session, today_ist(), staff_id)]
+    return [_call_out(c) for c in await service.follow_up_calls(session, today_ist(), staff_id, scope)]
 
 
 @router.post("/calls/{call_id}/done")
 async def call_done(
-    call_id: uuid.UUID, session: SessionDep, user: User = Depends(require_permission("correspondence.create"))
+    call_id: CallId, session: SessionDep, user: User = Depends(require_permission("correspondence.create"))
 ) -> dict[str, Any]:
     c = await get_or_404(session, Call, call_id, label="Call")
     c.next_action_done = True
@@ -252,7 +256,7 @@ def _doc_out(d: Document) -> dict[str, Any]:
 
 @router.post("/members/{member_id}/documents", status_code=201)
 async def upload(
-    member_id: uuid.UUID,
+    member_id: MemberId,
     session: SessionDep,
     file: UploadFile = File(...),
     document_type_id: uuid.UUID = Form(...),
@@ -279,7 +283,7 @@ async def upload(
 
 @router.get("/members/{member_id}/documents")
 async def list_documents(
-    member_id: uuid.UUID,
+    member_id: MemberId,
     session: SessionDep,
     _: User = Depends(require_permission("document.view")),
     entity_type: str | None = Query(None, pattern=r"^[A-Za-z_]{1,40}$"),
@@ -299,7 +303,7 @@ async def list_documents(
 
 @router.get("/documents/{doc_id}/url")
 async def document_url(
-    doc_id: uuid.UUID,
+    doc_id: DocumentId,
     session: SessionDep,
     inline: bool = True,
     user: User = Depends(require_permission("document.view")),
@@ -314,7 +318,7 @@ class DeleteIn(BaseModel):
 
 @router.post("/documents/{doc_id}/delete")
 async def delete_document(
-    doc_id: uuid.UUID, body: DeleteIn, session: SessionDep, user: User = Depends(require_permission("document.delete"))
+    doc_id: DocumentId, body: DeleteIn, session: SessionDep, user: User = Depends(require_permission("document.delete"))
 ) -> dict[str, Any]:
     return _doc_out(await documents.soft_delete(session, doc_id, body.reason, user))
 
@@ -322,7 +326,7 @@ async def delete_document(
 # ---------------------------------------------------------------- letters
 @router.post("/reservations/{reservation_id}/voucher", status_code=201)
 async def voucher(
-    reservation_id: uuid.UUID, session: SessionDep, user: User = Depends(require_permission("letter.generate"))
+    reservation_id: ReservationId, session: SessionDep, user: User = Depends(require_permission("letter.generate"))
 ) -> dict[str, Any]:
     r = await get_or_404(session, Reservation, reservation_id, label="Reservation")
     if r.status != "CONFIRMED":
@@ -352,7 +356,7 @@ async def voucher(
 # ---------------------------------------------------------------- timeline
 @router.get("/members/{member_id}/timeline")
 async def timeline(
-    member_id: uuid.UUID,
+    member_id: MemberId,
     session: SessionDep,
     _: User = Depends(require_permission("member.view")),
     types: list[Annotated[str, StringConstraints(pattern=r"^[A-Za-z_]{1,40}$")]] | None = Query(None),
