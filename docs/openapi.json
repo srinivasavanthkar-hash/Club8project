@@ -5006,6 +5006,177 @@
     }
    }
   },
+  "/api/v1/reports": {
+   "get": {
+    "tags": [
+     "reports"
+    ],
+    "summary": "Catalogue",
+    "description": "The reports and the period choices (no record data).",
+    "operationId": "catalogue_api_v1_reports_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Catalogue Api V1 Reports Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/reports/performance": {
+   "post": {
+    "tags": [
+     "reports"
+    ],
+    "summary": "Performance",
+    "operationId": "performance_api_v1_reports_performance_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PerformanceIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Performance Api V1 Reports Performance Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/reports/{code}": {
+   "post": {
+    "tags": [
+     "reports"
+    ],
+    "summary": "Run Report",
+    "operationId": "run_report_api_v1_reports__code__post",
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Code"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReportFilters"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Run Report Api V1 Reports  Code  Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/reports/{code}/export": {
+   "post": {
+    "tags": [
+     "reports"
+    ],
+    "summary": "Export Report",
+    "operationId": "export_report_api_v1_reports__code__export_post",
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Code"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReportExport"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/search": {
    "post": {
     "tags": [
@@ -9892,6 +10063,35 @@
     "type": "object",
     "title": "PaymentsExport"
    },
+   "PerformanceIn": {
+    "properties": {
+     "period": {
+      "type": "string",
+      "enum": [
+       "MONTH",
+       "HALF",
+       "YEAR"
+      ],
+      "title": "Period",
+      "default": "MONTH"
+     },
+     "company_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Id"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "PerformanceIn"
+   },
    "PermsIn": {
     "properties": {
      "permissions": {
@@ -10087,6 +10287,201 @@
      "reason"
     ],
     "title": "ReassignIn"
+   },
+   "ReportExport": {
+    "properties": {
+     "preset": {
+      "type": "string",
+      "enum": [
+       "this_month",
+       "last_month",
+       "this_quarter",
+       "this_half",
+       "this_fy",
+       "last_fy",
+       "custom"
+      ],
+      "title": "Preset",
+      "default": "this_month"
+     },
+     "date_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date From"
+     },
+     "date_to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date To"
+     },
+     "company_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Id"
+     },
+     "relationship_manager_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Relationship Manager Id"
+     },
+     "team_manager_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Team Manager Id"
+     },
+     "currency": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Z]{3}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Currency"
+     },
+     "fmt": {
+      "type": "string",
+      "enum": [
+       "xlsx",
+       "pdf"
+      ],
+      "title": "Fmt",
+      "default": "xlsx"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "ReportExport"
+   },
+   "ReportFilters": {
+    "properties": {
+     "preset": {
+      "type": "string",
+      "enum": [
+       "this_month",
+       "last_month",
+       "this_quarter",
+       "this_half",
+       "this_fy",
+       "last_fy",
+       "custom"
+      ],
+      "title": "Preset",
+      "default": "this_month"
+     },
+     "date_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date From"
+     },
+     "date_to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date To"
+     },
+     "company_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Id"
+     },
+     "relationship_manager_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Relationship Manager Id"
+     },
+     "team_manager_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Team Manager Id"
+     },
+     "currency": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Z]{3}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Currency"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "ReportFilters"
    },
    "RescheduleIn": {
     "properties": {

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Money, Mono, PageHeader, StatTile } from "@/components/crm/Display";
 import { ErrorState, PageSkeleton } from "@/components/crm/States";
 import { StatusBadge } from "@/components/crm/StatusBadge";
+import { Performance } from "@/components/dashboard/Performance";
+import { useCan } from "@/components/providers";
 import { Card, Empty } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDate, formatRelativeDays } from "@/lib/format";
@@ -50,6 +52,7 @@ function TaskList({ title, count, children, empty, href }: { title: string; coun
 }
 
 export default function DashboardPage() {
+  const can = useCan();
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ["dashboard"], queryFn: () => api.get<Dash>("/dashboard") });
   if (error) return <div className="flex flex-col gap-4"><h1 className="text-2xl font-semibold">Dashboard</h1><ErrorState message="The dashboard could not be loaded." onRetry={() => refetch()} /></div>;
   if (isLoading || !data) return <PageSkeleton variant="dashboard" />;
@@ -60,6 +63,8 @@ export default function DashboardPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Dashboard" description="What needs attention today." />
+
+      {can("report.view") && <Performance />}
 
       <section aria-label="Key figures" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {followToday !== undefined && (

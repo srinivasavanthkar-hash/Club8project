@@ -154,6 +154,27 @@ reported under the box and is not saved.
 * **Finance dashboard**: overdue EMIs, reservations waiting on ASF, and members in default with days remaining,
   filterable by company and managers.
 
+## Reports (Administrator, Management, Finance)
+* **Reports** in the left menu lists six reports: *Outstanding ASF*, *Pending and overdue payments*, *Collections*,
+  *Sales performance*, *Nights and reservations*, *Default notices and terminations*. Each shows only the records your
+  role lets you see.
+* Choose a **Period** (this month, last month, this quarter, this half-year (April–September or October–March), this
+  financial year (April–March), last financial year, or *Custom* with two dates), and optionally a company,
+  relationship manager, team manager or currency, then **Show report**.
+* Amounts are always shown in their own currency; each table ends with **one total per currency** (₹ and $ are never
+  added together). Long lists show the first 500 rows on screen; the totals still cover everything.
+* Member and reservation numbers open the record.
+* **Export to Excel** (every row, amounts as numbers) or **Export to PDF** (A4 landscape, with the company's letterhead
+  when the report is for one company). Every export is recorded in the activity log.
+* What the figures mean: *Outstanding ASF* is ASF raised in the period and still unpaid, aged from the date it was
+  raised. *Pending and overdue* shows EMIs due in the period and everything overdue at the end of it, with what was
+  owed on that date. *Collections* counts payments by payment date, corrections included. *Sales* counts memberships
+  by purchase date; the consultant is the salesperson of the lead the member came from.
+* **Dashboard → Performance** (same people): collections, new memberships, outstanding ASF and overdue EMIs for this
+  month, half-year or financial year (**Monthly / Half-yearly / Yearly**), with ▲/▼ and the change against the
+  previous period. Four charts show the months; hover a bar or point for the figures, use **Show as table** for the
+  numbers, and **Open report** for the matching report with the same dates.
+
 ## Reservations
 * *Member → Reservations → New reservation*: choose destination, property, unit, dates and guests. Before you
   submit, the screen shows **how many entitlement nights will be used and from which years** (saved, current,

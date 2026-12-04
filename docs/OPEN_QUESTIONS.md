@@ -47,6 +47,20 @@ None of these block delivery. The current default is in brackets and is configur
 32. **Start of the notice period.** Should the notice period count from the date the member's written request was received (rather than the day staff process it)? *[Yes: the email's date or the letter's upload date, shown on screen; staff can change it with a reason, never to a future date or before the confirmation. D-32]*
 33. **Booking fees on cancellation.** If a paid booking fee exists (e.g. for additional paid nights or an upgrade), is it refunded, kept, or kept as a credit for a later stay? *[Kept; there is no automatic refund]*
 
+## New features (added 17-11-2026)
+35. **Existing records to migrate.** How many members and leads exist today, and where are they kept? Please send a blanked sample file. *[Not imported; exports only]* (A sample for one location arrived on 02-12-2026: see 57–60.)
+36. **Existing numbers.** Should existing membership and receipt numbers be kept, and from what date does the CRM issue its own numbers? *[CRM issues new numbers]*
+37. **History to migrate.** Full payment and booking history, or current balances only? *[Not set]*
+38. **Regular imports.** Will there be regular imports after go-live (for example leads), or is it one-off? *[No import]*
+39. **Electronic signatures.** Should members sign electronically (Aadhaar OTP eSign) instead of on paper? Has your lawyer confirmed this, and how is stamp duty / e-stamping handled? *[Scan of the signed paper agreement required before approval]*
+40. **Signatories.** Who is the authorised signatory for Club8 and for K8? Does the co-applicant sign too? *[Not set]*
+41. **eSign provider.** Do you already use an eSign provider, or should we recommend one? *[None]*
+42. **Reports used today.** Which reports do you use today? Please send examples. *[Dashboard action lists; Excel exports; the six reports in the Reports section]*
+43. **Who sees which reports.** Which roles should see reports? *[Administrator, Management and Finance (`report.view`); each sees only the records their role allows. Sales once question 54 is answered]*
+44. **Periods and targets.** Which periods matter (financial year, half-years, quarters, months), and are there targets to compare against? *[Indian financial year April–March, its half-years and quarters, months, custom; no targets]*
+45. **Online payments.** Payment links for members, or offline only? *[Staff record payments; no gateway]*
+46. **Gateway.** Do you have a Razorpay (or other gateway) account? Which payments would be online, and who bears the fee? *[None]*
+
 ## Who can see which records (added 17-11-2026)
 54. **Own records and teams.** Should sales staff and relationship managers see only their own members and leads, and team managers only their team's? *[All records; switchable per role in Admin → Users & roles → "Who sees which records". A team is the user plus everyone who reports to them, set with "Reports to" on each user. D-ACC-1]*
 55. **Club8-only or K8-only staff.** Do some staff work only for Club8 or only for K8, and should they see only that company? *[All staff see both companies; a role can be set to "Own company only" and each user linked to their companies. New leads now record the company being offered. D-ACC-1]*

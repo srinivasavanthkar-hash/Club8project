@@ -83,7 +83,7 @@ Still outside this repository: `docs/BUILD_PROMPT.md` Section 3.1 (the file was 
 | 5. Hydration error #418 | ✓ | Suspense content streamed without the user's permissions; `ClientSuspense`. `e2e/console.spec.ts` (8 pages, non-Indian time zone). Also: password and personal-data forms use POST. D-UI-1 |
 | 6. Demo data and clips | ✓ | DEMO matrix upgrade 1.5 nights per night (D-DEMO-1); clip 1 shows the cost and the restored 2027 balance; clip 2 the corrected ₹2,000 entry; caption full stop; recorder runs the API from the backend image (`--db embedded` removed). Re-recorded: main 6:12, clips 2:32 / 2:26 / 1:59, all QC passed |
 | 7. egg-info | ✓ | `*.egg-info/` ignored, tracked folder removed |
-| Visual references | ✓ | Made and compared only in Playwright's official Linux image (`scripts/visual.sh`, CI step); a missing reference fails; 24 Linux references; Windows references removed |
+| Visual references | ✓ | Made and compared only in Playwright's official Linux image (`scripts/visual.sh`, CI step); a missing reference fails; 30 Linux references (24 until the report screens were added, 03-12-2026); Windows references removed |
 
 ## Next phase, Phase 2: membership number series (docs/NEXT_PHASE_PROMPT.md, branch `feature/membership-prefixes`, 26-11-2026)
 | Item | Done | Notes |
@@ -131,9 +131,25 @@ Still outside this repository: `docs/BUILD_PROMPT.md` Section 3.1 (the file was 
 | e2e stack start-up retry | ✓ | `scripts/ci-stack-up.sh`: on a failed start the e2e job prints the container status and logs, stops the stack and tries once more; a second failure fails the step with the logs (agreed 02-12-2026 after two such failures) |
 | Club8's member export | ✓ | Fictitious copy of one location's layout in `samples/import/`; its questions are OPEN_QUESTIONS 57–60 |
 
+## Phase 4a: reports (branch `feature/reports`, 02-12-2026)
+Phase 4 is delivered as two branches, reports first (agreed 02-12-2026): `feature/reports`, then `feature/import`.
+
+| Item | Done | Notes |
+|---|---|---|
+| Reports section | ✓ | Six reports (B1) with period presets on the financial year, company / RM / TM / currency filters, per-currency totals, member and reservation links. D-REP-1 |
+| Exports | ✓ | Excel (amounts as numbers, Indian grouping for INR) and branded PDF (A4 landscape; plain header when both companies are in it); logged with filters, period, rows and scope |
+| Record access | ✓ | Every report, export and the dashboard figures through the Phase 3 rule; `report.view` for ADMIN, MANAGEMENT, FINANCE (migration 0013) |
+| Dashboard Performance | ✓ | Headline figures vs the previous period (▲/▼ %), Monthly / Half-yearly / Yearly; collections (stacked by payment group), new memberships, outstanding ASF by age, overdue EMIs trend; table view and report link on each. D-REP-2 |
+| Indexes and query plans | ✓ | Migration 0013 (also declared on the models). `docs/REPORT_QUERY_PLANS.md` on 50,000 fictitious members (throwaway container): Pending and overdue payments 2.3 s (was 5.3 s before its totals and subtotals became one GROUPING SETS query), Collections 0.7 s |
+| Tests | ✓ | `test_reports.py`: hand-computed totals for each report on a fictitious dataset, matched against the members' Finance and ASF tabs; past-period "owed then" figures; scope; permission; export log; letterhead choice. Period presets (unit). Report PDF through the real engine |
+| OPEN_QUESTIONS 35–46 | ✓ | Added under "New features (added 17-11-2026)" with current defaults |
+| Intermittent access-test failure | ✓ | `test_each_scope_sees_exactly_its_records` failed once in a full run. Cause: the test's random hex tag is part of the search text, and search also matches a query's digits against mobiles: a tag such as "63A25" looked for "6325" and found another test's fictitious member (mobile 9916325041) for the "All records" user. Test data, not an access leak; reproduced on purpose. Fix: a letters-only tag; every list comparison prints expected, got and the records that are not the test's own; the dashboard's 50-item pending list is checked for leaks only once it is full. 30 single runs and 5 full-suite runs passed afterwards |
+| Visual references for reports | ✓ | Reports list, Outstanding ASF and the dashboard with Performance (desktop and phone), made in the official image. The report responses are added to the recording with `RECORD_FIXTURES=reports` (existing responses unchanged; `report.view` added to the recorded user); 30 references |
+
 ## CI incidents
 | Date | What happened | Fix |
 |---|---|---|
+| 04-12-2026 | `feature/reports` run 47276625058 (`4ac0983`): the frontend job failed in "Run npm run build"; backend, audit and Terraform passed, e2e was skipped. The commit changed only e2e files and docs; the same build passed locally and inside the visual image. The job log needs a GitHub sign-in, so the exact error was not read; the build downloads its fonts from Google (`next/font/google`), a likely transient failure point | Re-run by the next push. If it repeats, read the log and consider self-hosting the two fonts so the build needs no network |
 | 02-12-2026 | `master` run 46826488067 (merge of `feature/record-access`, `732bc66`): e2e failed in "Start the full stack (docker compose)" before any test ran; backend, frontend, audit and Terraform passed. The same tree passed e2e on the branch (run 46824510348) | Second start-up failure of this kind (see 27-11-2026). Re-run by the next push (46827984346, green). The step now retries once and prints the container logs (`scripts/ci-stack-up.sh`) |
 | 27-11-2026 | `master` run 45948705807: the e2e job failed in "Start the full stack (docker compose)" before any test ran; backend (including the new grants step), frontend and audit passed. A fresh stack started exactly as in CI came up healthy locally (migrations to 0009, API and web healthy, login 200) | Not reproducible: most likely a transient download or start-up failure on the runner. Re-run by the next push; watch for a repeat |
 | 18-11-2026 | First CI run on `master`: the backend Tests step hung for hours in `test_password_reset_email.py` (admin option A). Only under coverage tracing (with or without greenlet support): a finished inline email task's done-callback never ran, so `dispatch.drain()` (tests only; Docker and Azure send through the worker) looped forever | Email tasks remove themselves from the set when they end (no done-callback); `drain()` skips finished tasks; regression test `tests/unit/test_email_drain.py`; `pytest-timeout` 5 min per test and `timeout-minutes` on every CI job |

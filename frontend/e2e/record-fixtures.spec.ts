@@ -4,9 +4,51 @@ import { apiSearch, signIn } from "./support/stack";
 import fs from "node:fs";
 import { FIXTURE_FILE, isReplayedPost, keyOf, recordingKey, type Recording } from "./support/fixtures";
 
-test.skip(!process.env.RECORD_FIXTURES, "set RECORD_FIXTURES=1 to re-record");
+test.skip(!process.env.RECORD_FIXTURES, "set RECORD_FIXTURES=1 to re-record (or =reports to add only the report screens)");
+
+/** RECORD_FIXTURES=reports: keep the existing recording and add the Reports list, the Outstanding ASF report and the
+ * dashboard's Performance figures, plus the signed-in user (for report.view). Nothing already recorded changes, so
+ * the other reference screens keep their data. */
+test("record the report screens into the existing recording", async ({ page }) => {
+  test.skip(process.env.RECORD_FIXTURES !== "reports", "set RECORD_FIXTURES=reports");
+  test.setTimeout(120_000);
+  const rec = JSON.parse(fs.readFileSync(FIXTURE_FILE, "utf8")) as Recording;
+  const added: Record<string, unknown> = {};
+  page.on("response", async (res) => {
+    const url = new URL(res.url());
+    const method = res.request().method();
+    if (!url.pathname.startsWith("/api/v1/") || (method !== "GET" && !isReplayedPost(url)) || !res.ok()) return;
+    try {
+      const key = method === "GET" ? `GET ${keyOf(url)}` : recordingKey(url, res.request().postDataJSON());
+      added[key] = await res.json();
+    } catch { /* not JSON */ }
+  });
+  await page.goto("/login");
+  const perf = page.waitForResponse((r) => r.url().endsWith("/api/v1/reports/performance") && r.ok());
+  await signIn(page, "demo.admin");
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await (await perf).json();
+  await page.waitForTimeout(300);
+  await page.goto("/reports");
+  await page.waitForLoadState("networkidle");
+  await page.goto("/reports/outstanding-asf");
+  await expect(page.getByRole("table").first()).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(500);
+  // Only what the report screens need: their responses, master lists not recorded before (the filters' currencies),
+  // and report.view for the recorded user. Everything else stays as recorded, so the other screens do not change.
+  for (const [k, v] of Object.entries(added)) {
+    if (k.includes("/reports") || (k.includes("/admin/master/") && !(k in rec.responses))) rec.responses[k] = v;
+  }
+  const me = rec.responses["GET /api/v1/auth/me?"] as { permissions: string[] };
+  if (!me.permissions.includes("report.view")) me.permissions.push("report.view");
+  rec.reportsRecordedAt = new Date().toISOString();
+  for (const k of Object.keys(rec.responses)) if (k.includes("/auth/") && !k.includes("/auth/me")) delete rec.responses[k];
+  fs.writeFileSync(FIXTURE_FILE, JSON.stringify(rec, null, 1));
+});
 
 test("record API fixtures from the demo stack", async ({ page }) => {
+  test.skip(process.env.RECORD_FIXTURES === "reports", "reports-only recording");
   test.setTimeout(240_000);
   const rec: Recording = { recordedAt: new Date().toISOString(), ids: {}, responses: {} };
   page.on("response", async (res) => {

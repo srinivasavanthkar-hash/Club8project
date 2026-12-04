@@ -27,6 +27,7 @@ from app.exports.router import router as exports_router
 from app.finance.router import router as finance_router
 from app.leads.router import router as leads_router
 from app.members.router import router as members_router
+from app.reports.router import router as reports_router
 from app.reservations.router import router as reservations_router
 from app.search.router import router as search_router
 from app.ui_settings import router as ui_settings_router
@@ -93,6 +94,7 @@ def create_app() -> FastAPI:
         correspondence_router,
         audit_router,
         exports_router,
+        reports_router,
         search_router,
         dashboard_router,
         ui_settings_router,

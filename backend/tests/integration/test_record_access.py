@@ -19,6 +19,8 @@ records opened by id, the dashboard and exports, and get "not found" for the res
 
 import csv
 import io
+import random
+import string
 import uuid
 from typing import Any
 
@@ -93,9 +95,29 @@ async def _team(api: Any, user_id: str, reports_to: str | None = None, companies
     )
 
 
+def scope_tag() -> str:
+    """Letters only. The tag is part of the search text "Scope <tag>", and search also matches the digits of a
+    query against mobile numbers: a hex tag such as "3B417" looked for "3417" in every mobile, and found the
+    fictitious members of other tests whenever one of their mobiles contained it (the intermittent failure)."""
+    return "".join(random.SystemRandom().choices(string.ascii_uppercase, k=6))
+
+
+def same(got: list[dict[str, Any]], by_id: dict[str, str], want: set[str], what: str) -> None:
+    """Compare the records a list returned with the expected keys; on a mismatch, show both sides in full and every
+    record that is not one of this test's, so a failure can never be just an unexplained id."""
+    keys = {by_id.get(x["id"], f"other:{x['id']}") for x in got}
+    if keys != want:
+        strangers = [x for x in got if x["id"] not in by_id]
+        pytest.fail(
+            f"{what}\n  expected: {sorted(want)}\n  got:      {sorted(keys)}\n"
+            f"  missing:  {sorted(want - keys)}\n  extra:    {sorted(keys - want)}\n"
+            f"  records not created by this test: {strangers}"
+        )
+
+
 @pytest.fixture
 async def world(api: Any, engine: AsyncEngine) -> dict[str, Any]:
-    tag = uuid.uuid4().hex[:5].upper()
+    tag = scope_tag()
     await api.login("demo.manager")
     club8 = (await master(api, "companies", "CLUB8"))["id"]
     k8 = (await master(api, "companies", "K8"))["id"]
@@ -208,12 +230,12 @@ async def test_each_scope_sees_exactly_its_records(api: Any, world: dict[str, An
 
         # lists and global search
         listed = ok(await api.post("/api/v1/members/search", json={"q": q, "page_size": 100}))["items"]
-        assert {by_mid[i["id"]] for i in listed} == want_m, ctx + "members list"
+        same(listed, by_mid, want_m, ctx + f"members list for {q!r}")
         listed = ok(await api.post("/api/v1/leads/search", json={"q": q, "page_size": 100}))["items"]
-        assert {by_lid[i["id"]] for i in listed} == want_l, ctx + "leads list"
+        same(listed, by_lid, want_l, ctx + f"leads list for {q!r}")
         found = ok(await api.post("/api/v1/search", json={"q": q}))
-        assert {by_mid[i["id"]] for i in found["members"]} == want_m, ctx + "global search, members"
-        assert {by_lid[i["id"]] for i in found["leads"]} == want_l, ctx + "global search, leads"
+        same(found["members"], by_mid, want_m, ctx + f"global search, members, for {q!r}")
+        same(found["leads"], by_lid, want_l, ctx + f"global search, leads, for {q!r}")
 
         # every member page and tab, and the generic history
         for key, m in members.items():
@@ -246,7 +268,13 @@ async def test_each_scope_sees_exactly_its_records(api: Any, world: dict[str, An
 
         # dashboard and follow-ups
         dash = ok(await api.get("/api/v1/dashboard"))
-        assert {by_mid[x["id"]] for x in dash["approvals_pending"] if x["id"] in by_mid} == want_m - {"mA"}, ctx
+        # the widget lists the 50 oldest; members other tests left pending can push these newer ones off a full list
+        pending = dash["approvals_pending"]
+        mine_pending = [x for x in pending if x["id"] in by_mid]
+        leaked = {by_mid[x["id"]] for x in mine_pending} - want_m
+        assert not leaked, f"{ctx}dashboard shows members outside the scope: {sorted(leaked)}"
+        if len(pending) < 50:
+            same(mine_pending, by_mid, want_m - {"mA"}, ctx + "dashboard approvals pending")
         mine = {x["id"] for b in dash.get("follow_ups", []) for x in b["due_today"] + b["overdue"]}
         assert not (mine & set(by_lid)) - {leads[k]["id"] for k in want_l}, ctx + "lead follow-ups"
         due_calls = {c["id"] for c in ok(await api.get("/api/v1/calls/follow-ups"))}
@@ -255,7 +283,8 @@ async def test_each_scope_sees_exactly_its_records(api: Any, world: dict[str, An
         # exports follow the scope (none of these roles has export.all)
         r = await api.post("/api/v1/exports/members", json={"q": q})
         rows = list(csv.DictReader(io.StringIO(r.text.lstrip("﻿"))))
-        assert {numbers[x["membership_number"]] for x in rows if x.get("membership_number") in numbers} == want_m
+        exported = {numbers[x["membership_number"]] for x in rows if x.get("membership_number") in numbers}
+        assert exported == want_m, f"{ctx}members export: expected {sorted(want_m)}, got {sorted(exported)}"
         r = await api.post("/api/v1/exports/payments", json={"member_id": members["mA"]["id"]})
         assert (len(list(csv.DictReader(io.StringIO(r.text.lstrip("﻿"))))) > 0) == sees_a, ctx + "payments"
 
