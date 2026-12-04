@@ -60,6 +60,21 @@ for (const [size, viewport] of Object.entries(SIZES)) {
       });
     }
 
+    // The report screens use the clock of their own recording (RECORD_FIXTURES=reports), so "as of" dates agree.
+    for (const [name, url, ready] of [
+      ["reports-list", "/reports", "Outstanding ASF"],
+      ["report-outstanding-asf", "/reports/outstanding-asf", "By age"],
+    ] as const) {
+      test(`${name} (${size})`, async ({ page }) => {
+        test.skip(!rec.reportsRecordedAt, "no report recording: RECORD_FIXTURES=reports npx playwright test record-fixtures");
+        await mockApi(page, rec, rec.reportsRecordedAt);
+        await page.goto(url);
+        await expect(page.getByText(ready).first()).toBeVisible();
+        await settle(page);
+        await expect(page).toHaveScreenshot(`${name}-${size}.png`, SHOT);
+      });
+    }
+
     test(`reservation form (${size})`, async ({ page }) => {
       await mockApi(page, rec);
       await page.goto(`/members/${M}?tab=reservations`);

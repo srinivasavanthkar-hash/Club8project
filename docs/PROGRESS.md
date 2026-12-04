@@ -83,7 +83,7 @@ Still outside this repository: `docs/BUILD_PROMPT.md` Section 3.1 (the file was 
 | 5. Hydration error #418 | ✓ | Suspense content streamed without the user's permissions; `ClientSuspense`. `e2e/console.spec.ts` (8 pages, non-Indian time zone). Also: password and personal-data forms use POST. D-UI-1 |
 | 6. Demo data and clips | ✓ | DEMO matrix upgrade 1.5 nights per night (D-DEMO-1); clip 1 shows the cost and the restored 2027 balance; clip 2 the corrected ₹2,000 entry; caption full stop; recorder runs the API from the backend image (`--db embedded` removed). Re-recorded: main 6:12, clips 2:32 / 2:26 / 1:59, all QC passed |
 | 7. egg-info | ✓ | `*.egg-info/` ignored, tracked folder removed |
-| Visual references | ✓ | Made and compared only in Playwright's official Linux image (`scripts/visual.sh`, CI step); a missing reference fails; 24 Linux references; Windows references removed |
+| Visual references | ✓ | Made and compared only in Playwright's official Linux image (`scripts/visual.sh`, CI step); a missing reference fails; 30 Linux references (24 until the report screens were added, 03-12-2026); Windows references removed |
 
 ## Next phase, Phase 2: membership number series (docs/NEXT_PHASE_PROMPT.md, branch `feature/membership-prefixes`, 26-11-2026)
 | Item | Done | Notes |
@@ -143,6 +143,8 @@ Phase 4 is delivered as two branches, reports first (agreed 02-12-2026): `featur
 | Indexes and query plans | ✓ | Migration 0013 (also declared on the models). `docs/REPORT_QUERY_PLANS.md` on 50,000 fictitious members (throwaway container): Pending and overdue payments 2.3 s (was 5.3 s before its totals and subtotals became one GROUPING SETS query), Collections 0.7 s |
 | Tests | ✓ | `test_reports.py`: hand-computed totals for each report on a fictitious dataset, matched against the members' Finance and ASF tabs; past-period "owed then" figures; scope; permission; export log; letterhead choice. Period presets (unit). Report PDF through the real engine |
 | OPEN_QUESTIONS 35–46 | ✓ | Added under "New features (added 17-11-2026)" with current defaults |
+| Intermittent access-test failure | ✓ | `test_each_scope_sees_exactly_its_records` failed once in a full run. Cause: the test's random hex tag is part of the search text, and search also matches a query's digits against mobiles: a tag such as "63A25" looked for "6325" and found another test's fictitious member (mobile 9916325041) for the "All records" user. Test data, not an access leak; reproduced on purpose. Fix: a letters-only tag; every list comparison prints expected, got and the records that are not the test's own; the dashboard's 50-item pending list is checked for leaks only once it is full. 30 single runs and 5 full-suite runs passed afterwards |
+| Visual references for reports | ✓ | Reports list, Outstanding ASF and the dashboard with Performance (desktop and phone), made in the official image. The report responses are added to the recording with `RECORD_FIXTURES=reports` (existing responses unchanged; `report.view` added to the recorded user); 30 references |
 
 ## CI incidents
 | Date | What happened | Fix |

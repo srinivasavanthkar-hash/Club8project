@@ -9,7 +9,8 @@ import path from "node:path";
 
 export const FIXTURE_FILE = path.join(__dirname, "..", "fixtures", "api-recording.json");
 
-export type Recording = { recordedAt: string; ids: Record<string, string>; responses: Record<string, unknown> };
+/** reportsRecordedAt: when the report responses were added (RECORD_FIXTURES=reports); their screens use that clock. */
+export type Recording = { recordedAt: string; reportsRecordedAt?: string; ids: Record<string, string>; responses: Record<string, unknown> };
 
 export const keyOf = (url: URL) => {
   const params = [...url.searchParams.entries()].sort(([a, x], [b, y]) => a.localeCompare(b) || x.localeCompare(y));
@@ -19,9 +20,12 @@ export const keyOf = (url: URL) => {
 /** List searches and previews whose filters travel in a POST body (docs/DECISIONS.md D-PRIV-2). */
 export const isSearchPost = (url: URL) => url.pathname.endsWith("/search") || url.pathname.endsWith("/cancellation-terms");
 
-/** POSTs answered from the recording: the searches, the booking quote and the letter preview. */
+/** A report run or the dashboard's Performance figures (filters in the body); never an export. */
+export const isReportPost = (url: URL) => url.pathname.startsWith("/api/v1/reports/") && !url.pathname.endsWith("/export");
+
+/** POSTs answered from the recording: the searches, the booking quote, the letter preview and the reports. */
 export const isReplayedPost = (url: URL) =>
-  isSearchPost(url) || url.pathname.endsWith("/reservations/quote") || url.pathname.endsWith("/admin/letter-templates/preview");
+  isSearchPost(url) || isReportPost(url) || url.pathname.endsWith("/reservations/quote") || url.pathname.endsWith("/admin/letter-templates/preview");
 
 /** Recording key of a POST: for a search, its path plus the body's filters in a stable order (like a GET's query). */
 export function recordingKey(url: URL, body: unknown): string {
@@ -41,8 +45,8 @@ export function loadRecording(): Recording & { missing?: boolean } {
 }
 
 /** Serve the recording; freeze the clock at the recording time so relative dates ("in 12 days") are stable. */
-export async function mockApi(page: Page, rec: Recording) {
-  await page.clock.setFixedTime(new Date(rec.recordedAt));
+export async function mockApi(page: Page, rec: Recording, at: string = rec.recordedAt) {
+  await page.clock.setFixedTime(new Date(at));
   await page.context().addCookies([{ name: "crm_csrf", value: "visual-test", url: "http://127.0.0.1:3000" }, { name: "crm_csrf", value: "visual-test", url: "http://localhost:3000" }]);
   await page.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url());
