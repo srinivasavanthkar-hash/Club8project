@@ -38,3 +38,6 @@ frontend/.next-video/
 # Client files (open-questions workbooks etc.) stay out of git, as do Office lock files
 docs/*.xlsx
 ~$*
+
+# Editor settings stay local
+.vscode/
