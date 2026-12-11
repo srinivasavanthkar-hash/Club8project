@@ -143,7 +143,8 @@ def confirmation_blockers(
         out.append(
             "ASF not fully paid for membership year(s) "
             + ", ".join(shown)
-            + " - the ASF with GST must be paid in full before the booking is confirmed"
+            + " - the ASF with GST must be paid in full before the booking is confirmed (agreement: non-payment of ASF"
+            " results in non-confirmation)"
         )
     return out
 
