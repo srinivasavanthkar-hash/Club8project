@@ -7,17 +7,16 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
-import { BrandIcon, BrandLogo } from "@/components/crm/BrandMark";
+import { BothIcons, BothLogos } from "@/components/crm/BrandMark";
 import { GlobalSearch } from "@/components/crm/GlobalSearch";
 import { UiSettingsProvider } from "@/components/DateField";
 import { useCan, useMe } from "@/components/providers";
 import { Kbd } from "@/components/ui";
 import { api } from "@/lib/api";
-import { DEFAULT_BRAND } from "@/lib/brand";
 import { humanize } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-type NavItem = { href: string; label: string; perm?: string; icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }> };
+type NavItem = { href: string; label: string; perm?: string | string[]; icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }> };
 const NAV: { group: string; items: NavItem[] }[] = [
   { group: "Overview", items: [{ href: "/", label: "Dashboard", icon: LayoutDashboard }] },
   {
@@ -32,7 +31,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
     items: [
       { href: "/reservations", label: "Reservations", perm: "reservation.view", icon: CalendarCheck },
       { href: "/finance", label: "Finance", perm: "finance.view", icon: Wallet },
-      { href: "/reports", label: "Reports", perm: "report.view", icon: BarChart3 },
+      { href: "/reports", label: "Reports", perm: ["report.view", "report.sales"], icon: BarChart3 },
     ],
   },
   {
@@ -45,16 +44,17 @@ const NAV: { group: string; items: NavItem[] }[] = [
   },
 ];
 
-/** Default brand's full logo (expanded) or icon (collapsed), on the white sidebar. Files used as supplied. */
+/** Both brands (OPEN_QUESTIONS 24): full logos stacked (expanded) or both icons (collapsed), on the white sidebar.
+ * Files used as supplied. */
 function Wordmark({ compact }: { compact?: boolean }) {
   return (
-    <Link href="/" className="flex flex-col items-center gap-1 rounded-md" aria-label={`${DEFAULT_BRAND.appName} home`}>
+    <Link href="/" className="flex flex-col items-center gap-1 rounded-md" aria-label="Club8 and K8 CRM home">
       {compact ? (
-        <BrandIcon size={32} />
+        <BothIcons size={28} direction="column" decorative />
       ) : (
         <>
-          {/* 120px is the brand's minimum full-logo width (docs/DESIGN_SYSTEM.md "Brand") */}
-          <BrandLogo width={120} priority />
+          {/* 120px is the brands' minimum full-logo width (docs/DESIGN_SYSTEM.md "Brand") */}
+          <BothLogos width={120} priority />
           <span className="text-xs font-semibold uppercase tracking-widest text-fg-muted">CRM</span>
         </>
       )}
@@ -68,7 +68,7 @@ function NavList({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate?: 
   return (
     <nav aria-label="Main" className="flex flex-col gap-5">
       {NAV.map((g) => {
-        const items = g.items.filter((n) => !n.perm || can(n.perm));
+        const items = g.items.filter((n) => !n.perm || [n.perm].flat().some((p) => can(p)));
         if (!items.length) return null;
         return (
           <div key={g.group}>
@@ -279,8 +279,8 @@ export function AppShell({ children, env = "" }: { children: React.ReactNode; en
           >
             <Menu aria-hidden className="size-5" />
           </button>
-          <Link href="/" aria-label={`${DEFAULT_BRAND.appName} home`} className="shrink-0 rounded-md md:hidden">
-            <BrandIcon size={28} />
+          <Link href="/" aria-label="Club8 and K8 CRM home" className="shrink-0 rounded-md md:hidden">
+            <BothIcons size={24} decorative />
           </Link>
           <GlobalSearch />
           <div className="ml-auto flex items-center gap-2 sm:gap-3">

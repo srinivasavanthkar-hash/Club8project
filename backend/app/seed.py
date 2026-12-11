@@ -69,12 +69,8 @@ CODED: dict[type[Any], list[dict[str, Any]]] = {
         {"code": "CHEQUE", "name": "Cheque", "requires_reference": True, "requires_bank": True},
         {"code": "BANK_TRANSFER", "name": "Bank Transfer / NEFT / RTGS / IMPS", "requires_reference": True},
         {"code": "UPI", "name": "UPI", "requires_reference": True},
-        {
-            "code": "CASH",
-            "name": "Cash (disabled: agreement accepts no cash)",
-            "requires_reference": False,
-            "is_active": False,
-        },
+        # Accepted again (Club8, 10-12-2026); s.269ST limit enforced in finance/service.py:_cash_limit_check
+        {"code": "CASH", "name": "Cash", "requires_reference": False},
     ],
     m.DocumentType: [
         {"code": "MEMBERSHIP_APPLICATION", "name": "Membership Application Form"},

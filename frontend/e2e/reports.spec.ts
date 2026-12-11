@@ -1,7 +1,7 @@
 /**
  * Reports and the dashboard's Performance area (docs/DECISIONS.md D-REP-1, D-REP-2), on the stack's FICTITIOUS demo
  * data: a manager sees the charts with their table views and report links, runs a report, sees one total per currency
- * and exports it to Excel and PDF; a salesperson (no report.view) sees neither the menu item nor the charts.
+ * and exports it to Excel and PDF; a salesperson (report.sales only) sees the Sales performance report and no charts.
  * Read-only apart from the export log entries.
  */
 import { expect, test } from "./support/clock";
@@ -55,10 +55,13 @@ test("a report's period and filters run from the Reports list", async ({ page })
   await expect(page.getByLabel("From", { exact: true })).toBeVisible();
 });
 
-test("a salesperson has no Reports menu and no Performance charts", async ({ page }) => {
+test("a salesperson sees the Sales performance report only, and no Performance charts", async ({ page }) => {
   await signIn(page, "demo.sales");
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Performance" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Reports" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Reports" }).click(); // report.sales (OPEN_QUESTIONS 54, D-REP-3)
+  await expect(page.getByRole("heading", { name: "Reports" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Sales performance/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Collections|Outstanding ASF|Pending and overdue/ })).toHaveCount(0);
 });

@@ -22,6 +22,7 @@ PERMISSIONS: dict[str, str] = {
     "finance.view": "View finance",
     "payment.create": "Record payments",
     "payment.correct": "Correct payments",
+    "payment.cash_override": "Record cash above the section 269ST limit, with a reason (administrators only)",
     "schedule.manage": "Generate / edit EMI schedules",
     "finance.default_notice": "Issue default notices",
     # reservations / entitlement
@@ -45,6 +46,7 @@ PERMISSIONS: dict[str, str] = {
     "export.run": "Run exports",
     "export.all": "Export all records, beyond the role's record scope",
     "report.view": "View reports and the dashboard's Performance area (within the role's record scope)",
+    "report.sales": "View the Sales performance report only (within the role's record scope)",
     "admin.users": "Manage users",
     "user.reset_password": "Reset another user's password (system-generated temporary password)",
     "user.reset_2fa": "Reset another user's two-step verification",
@@ -70,7 +72,11 @@ _VIEW = {
 ROLE_DEFAULTS: dict[str, tuple[str, set[str]]] = {
     "ADMIN": ("Administrator", _ALL),
     # Account-recovery permissions are seeded for ADMIN only (docs/PASSWORD_PROMPT.md Section 3).
-    "MANAGEMENT": ("Management", _ALL - {"admin.users", "user.reset_password", "user.reset_2fa"}),
+    # Cash above the s.269ST limit is ADMIN only (Club8, 10-12-2026).
+    "MANAGEMENT": (
+        "Management",
+        _ALL - {"admin.users", "user.reset_password", "user.reset_2fa", "payment.cash_override"},
+    ),
     "MARKETING": (
         "Marketing",
         {"lead.view", "lead.create", "lead.update", "lead.status.change", "lead.duplicate_override"},
@@ -88,6 +94,8 @@ ROLE_DEFAULTS: dict[str, tuple[str, set[str]]] = {
             "member.update",
             "document.upload",
             "correspondence.create",
+            # OPEN_QUESTIONS 54 (answered 10-12-2026): Sales sees the Sales performance report only
+            "report.sales",
         },
     ),
     "FINANCE": (

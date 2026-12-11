@@ -69,6 +69,11 @@ erDiagram
 ## Indexes for reports (migration 0013, D-REP-1)
 `asf_charges (raised_on) WHERE status='RAISED'`, `schedule_instalments (due_date) WHERE amount_paid < amount_due`, `members (purchase_date)`, `members (company_id)`, `leads (entry_date)`, `entitlement_ledger (created_at)`, `default_notices (issued_on)`, `member_status_history (to_status, changed_at)`, `reservation_status_history (to_status, changed_at)`. Reports add no tables: they read the tables above.
 
+## Club8 rules (migration 0014, D-NIGHT-1, D-CASH-1, D-ASF-2)
+* `deduction_matrix.multiplier` is `numeric(12,8)` (was `numeric(6,3)`): nights used per night booked, one row per bought × booked combination of category, season and room type (18 × 18 for Club8), loaded from Excel in Admin.
+* `asf_charges`: a part-paid charge stays `RAISED` with `0 < amount_paid < total_amount` (shown as PART_PAID). A `WITHDRAWN` charge with `amount_paid > 0` holds that amount as a credit for the year's ASF; raising the charge again keeps it as paid.
+* `payment_methods` CASH is active again; permissions `payment.cash_override` (ADMIN) and `report.sales` (SALES); settings `booking.block_if_overdue`, `booking.emi_min_paid_percent`, `finance.cash_limit_inr`. No new tables.
+
 ## Key invariants (enforced in the database)
 * `members.total_price = purchase_price + admin_fees`; `balance = total_price − down_payment_amount`.
 * `payments.total_amount = base_amount + gst_amount`; `card_last4 ~ '^[0-9]{4}$'`; a NORMAL entry is positive.

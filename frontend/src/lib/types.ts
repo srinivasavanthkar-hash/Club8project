@@ -166,7 +166,7 @@ export type Quote = {
   plan: { year: number; kind: string; nights: string }[];
   entitlement_nights: string;
   additional_paid_nights: string;
-  asf: { membership_year: number; total: string; currency: string; new: boolean; status?: string; reason?: string }[];
+  asf: { membership_year: number; total: string; currency: string; new: boolean; status?: string; reason?: string; credit?: string; balance?: string }[];
   window_warnings: string[];
   occupancy_problems: string[];
   gift_rent_problems: string[];

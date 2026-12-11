@@ -191,34 +191,24 @@ async def seed_demo(session: AsyncSession) -> None:
                     effective_from=date(2026, 1, 1),
                 )
             )
-    if not (await session.execute(select(m.DeductionMatrix))).first():  # DEMO matrix (OPEN_QUESTIONS #8)
-        session.add(
-            m.DeductionMatrix(
-                booked_category="SUPREME",
-                purchased_category="PREMIUM",
-                multiplier=Decimal("1.5"),
-                effective_from=date(2026, 1, 1),
+    if not (await session.execute(select(m.DeductionMatrix))).first():
+        # Club8's night rules v3 (confirmed 10-12-2026), built from the formula: every bought x booked combination
+        # of category, season and room type (18 x 18). Production loads its own table in Admin (Excel import).
+        from app.admin.night_rules import club8_v3_table
+
+        for (bought, booked), mult in club8_v3_table().items():
+            session.add(
+                m.DeductionMatrix(
+                    purchased_category=bought[0],
+                    purchased_season=bought[1],
+                    purchased_unit_type=bought[2],
+                    booked_category=booked[0],
+                    booked_season=booked[1],
+                    booked_unit_type=booked[2],
+                    multiplier=mult,
+                    effective_from=date(2026, 1, 1),
+                )
             )
-        )
-        session.add(
-            m.DeductionMatrix(
-                booked_category="PREMIUM",
-                purchased_category="PREMIUM",
-                multiplier=Decimal("1"),
-                effective_from=date(2026, 1, 1),
-            )
-        )
-        # an upgrade costs more: a Studio (T0) member staying in a One-Bedroom (T1) uses 1.5 nights per night. More
-        # specific than the two category rows above, so it wins over them (demo clip 1).
-        session.add(
-            m.DeductionMatrix(
-                purchased_category="PREMIUM",
-                purchased_unit_type="T0",
-                booked_unit_type="T1",
-                multiplier=Decimal("1.5"),
-                effective_from=date(2026, 1, 1),
-            )
-        )
     roles = {r.code: r for r in (await session.execute(select(Role))).scalars()}
     for username, name, rcodes in DEMO_USERS:
         if (await session.execute(select(User).where(User.username == username))).scalar_one_or_none() is None:

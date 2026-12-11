@@ -126,8 +126,8 @@ HELP = {
     "field_key": "Short name used in exports, letters only, e.g. spouse_name.",
     "amount": "GST is added on top when the ASF is charged; currencies are never mixed.",
     "rate_percent": "For example 18 for 18% GST.",
-    "multiplier": "1 = one entitlement night per night stayed; 1.5 = one and a half; leave the other fields as 'Any' "
-    "to match every value.",
+    "multiplier": "Nights used for one night booked, e.g. 1, 1.5 or 0.5; a third is 0.33333333 (8 decimals). Leave "
+    "the other fields as 'Any' to match every value.",
     "min_days": "0 = cancelled on the day of check-in.",
     "max_days": "Leave blank for 'or more'.",
     "credit_percent": "Share of the deducted nights given back, e.g. 50.",
@@ -221,9 +221,10 @@ INTRO = {
     "date instead of changing an amount; the previous rate is closed automatically. Increases above the agreement "
     "cap need an override reason, which is logged.",
     "tax-rates": "Tax rates by code (e.g. GST on the ASF). Add a new rate from a later date when the rate changes.",
-    "deduction-matrix": "How many entitlement nights one night costs when the booked stay differs from what the "
-    "member purchased (for example an upgrade to a higher season). 'Any' matches every value; the most specific "
-    "matching row wins.",
+    "deduction-matrix": "Night rules: how many entitlement nights one night booked uses, for each combination of what "
+    "the member bought and what they book (category, season, room type). Each night is priced in its own season and "
+    "the stay's total is rounded up to the half night. Load Club8's full table with 'Import night rules (Excel)'; "
+    "'Any' matches every value and the most specific matching row wins.",
     "cancellation-tiers": "How many of the deducted nights are credited back, by how many days before check-in the "
     "reservation is cancelled.",
     "season-calendar": "Which season applies on which dates, for all destinations or one destination.",

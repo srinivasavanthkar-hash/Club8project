@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -110,6 +110,18 @@ def derive_season(check_in: date, check_out: date, calendar: Iterable[SeasonPeri
     return periods[min(found)].season_code
 
 
+def night_seasons(check_in: date, check_out: date, calendar: Iterable[SeasonPeriod]) -> list[tuple[date, str | None]]:
+    """Each night of the stay with its own season (calendar order = priority, as in derive_season); None where the
+    calendar has no season for that night."""
+    periods = list(calendar)
+    out: list[tuple[date, str | None]] = []
+    d = check_in
+    while d < check_out:
+        out.append((d, next((p.season_code for p in periods if p.start <= d <= p.end), None)))
+        d += timedelta(days=1)
+    return out
+
+
 def check_reschedule_limit(reschedules_so_far: int, max_reschedules: int, has_override: bool) -> None:
     if reschedules_so_far >= max_reschedules and not has_override:
         raise RuleViolation(
@@ -118,15 +130,20 @@ def check_reschedule_limit(reschedules_so_far: int, max_reschedules: int, has_ov
         )
 
 
-def confirmation_blockers(confirmation_number: str | None, unpaid_asf_years: Sequence[int]) -> list[str]:
+def confirmation_blockers(
+    confirmation_number: str | None, unpaid_asf_years: Sequence[int], balances: Mapping[int, str] | None = None
+) -> list[str]:
+    """`balances` (optional): the amount still owed per year, already formatted, e.g. {2026: "₹6,300.00"}."""
     out = []
     if not confirmation_number or not confirmation_number.strip():
         out.append("A property confirmation number is required")
     if unpaid_asf_years:
+        years = sorted(unpaid_asf_years)
+        shown = [f"{y} (balance {balances[y]})" if balances and y in balances else str(y) for y in years]
         out.append(
-            "ASF unpaid for membership year(s) "
-            + ", ".join(map(str, sorted(unpaid_asf_years)))
-            + " - non-payment of ASF results in non-confirmation"
+            "ASF not fully paid for membership year(s) "
+            + ", ".join(shown)
+            + " - the ASF with GST must be paid in full before the booking is confirmed"
         )
     return out
 

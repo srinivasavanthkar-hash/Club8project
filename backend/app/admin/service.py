@@ -179,6 +179,15 @@ def _check(slug: str, row: dict[str, Any]) -> None:
             bad("'Active to' must be on or after 'Active from'.", "SeriesDates")
     if slug == "settings" and row.get("key") in REMOVED_SETTINGS:
         bad(f"This setting no longer exists. {REMOVED_SETTINGS[row['key']]}", "SettingRemoved")
+    if slug == "settings" and row.get("key") == "booking.emi_min_paid_percent":
+        try:
+            pct = Decimal(str(row.get("value")))
+        except ArithmeticError:
+            pct = Decimal(-1)
+        if not 0 <= pct <= 100:
+            bad("The percentage must be a number from 0 to 100 (0 turns the rule off).", "SettingPercent")
+    if slug == "settings" and row.get("key") == "booking.block_if_overdue" and not isinstance(row.get("value"), bool):
+        bad("Choose on (true) or off (false).", "SettingBool")
     if slug == "settings" and row.get("key") in SETTING_CHOICES:
         allowed = SETTING_CHOICES[row["key"]]
         if row.get("value") not in [v for v, _ in allowed]:

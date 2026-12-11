@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { UserPlus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { MasterEditor } from "@/components/admin/MasterData";
+import { NightRulesImport } from "@/components/admin/NightRulesImport";
 import { type AdminUser, type OneTime, OneTimePasswordDialog, PendingAdminResets, UserRecoveryActions } from "@/components/admin/AccountRecovery";
 import { EditTeamAction, LeadsWithoutCompanyCard, ReassignMembersCard, RecordScopeCard } from "@/components/admin/RecordAccess";
 import { EditRolesAction, RoleChecklist, TwoFactorPolicyCard } from "@/components/admin/Roles";
@@ -19,7 +20,7 @@ import { cn } from "@/lib/utils";
 const MASTER = [
   ["companies", "Companies / brands"], ["resort-categories", "Resort categories"], ["seasons", "Seasons"], ["season-calendar", "Season calendar"],
   ["unit-types", "Unit types & occupancy"], ["products", "Products / plans"], ["custom-fields", "Custom fields"], ["joining-offer-types", "Joining offers"],
-  ["asf-rates", "ASF rates"], ["tax-rates", "Tax rates (GST)"], ["deduction-matrix", "Night-deduction matrix"], ["cancellation-tiers", "Cancellation tiers"],
+  ["asf-rates", "ASF rates"], ["tax-rates", "Tax rates (GST)"], ["deduction-matrix", "Night rules"], ["cancellation-tiers", "Cancellation tiers"],
   ["payment-types", "Payment types"], ["payment-methods", "Payment methods"], ["currencies", "Currencies"], ["document-types", "Document types"],
   ["venues", "Venues"], ["lead-sources", "Lead sources"], ["destinations", "Destinations"], ["properties", "Properties"], ["reasons", "Reasons"],
   ["holidays", "Holiday calendar"], ["settings", "Business-rule settings"], ["letter-templates", "Letter templates"],
@@ -230,6 +231,7 @@ export default function AdminPage() {
             <div className="flex min-w-0 flex-col gap-3">
               <Field label="Table" htmlFor="ms" className="max-w-sm lg:hidden"><Select id="ms" value={slug} onChange={(e) => setSlug(e.target.value)}>{MASTER.map(([s, l]) => <option key={s} value={s}>{l}</option>)}</Select></Field>
               <h2 className="text-lg font-semibold">{label}</h2>
+              {slug === "deduction-matrix" && <NightRulesImport />}
               <MasterEditor key={slug} slug={slug} label={label} />
             </div>
           </div>

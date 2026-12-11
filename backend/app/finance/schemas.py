@@ -23,6 +23,9 @@ class PaymentIn(BaseModel):
     reservation_id: uuid.UUID | None = None
     asf_charge_id: uuid.UUID | None = None
     allocate_to: list[uuid.UUID] | None = None  # specific instalments; default oldest first
+    # Income Tax Act s.269ST: cash of the limit or more from one member in one payment or on one day is refused;
+    # an ADMIN (payment.cash_override) may record it with a reason, which is logged.
+    cash_override_reason: str | None = Field(None, max_length=500)
 
     @field_validator("card_last4", mode="before")
     @classmethod
@@ -146,7 +149,13 @@ class AsfChargeOut(ORM):
 
 class AsfYearStatus(BaseModel):
     membership_year: int
-    status: str  # NOT_YET_DUE | RAISED | PAID
+    status: str  # NOT_YET_DUE | RAISED | PAID | WITHDRAWN (stored)
+    # What the screen shows: NOT_YET_DUE | UNPAID | PART_PAID | PAID | WITHDRAWN | WITHDRAWN_WITH_CREDIT
+    display_status: str = "NOT_YET_DUE"
+    amount_paid: DecStr = Decimal(0)
+    balance: DecStr = Decimal(0)  # still owed on a live charge (incl. GST)
+    balance_base: DecStr = Decimal(0)  # base still owed (GST added on top)
+    credit: DecStr = Decimal(0)  # paid part of a withdrawn charge, kept against that year's ASF
     charge: AsfChargeOut | None = None
     receipt_numbers: list[str] = []
 

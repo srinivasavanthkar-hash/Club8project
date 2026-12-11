@@ -218,6 +218,65 @@ def decide_asf(
     return AsfDecision(to_raise, link)
 
 
+@dataclass(frozen=True)
+class AsfPart:
+    base: Decimal
+    gst: Decimal
+    total: Decimal
+    is_final: bool  # this part clears the charge
+
+
+def asf_part_payment(
+    charge_base: Decimal,
+    charge_gst: Decimal,
+    gst_rate: Decimal,
+    paid_base: Decimal,
+    paid_gst: Decimal,
+    base: Decimal,
+) -> AsfPart:
+    """One payment towards an ASF charge (part payments allowed, Club8 10-12-2026; D-14 revised).
+
+    GST is worked out at the charge's rate on this part; the part that clears the base balance takes exactly the GST
+    still owed, so the parts always add up to the charge (no stray paise)."""
+    from app.core.money import format_inr
+
+    base = money(base)
+    left_base = money(charge_base - paid_base)
+    left_gst = max(money(charge_gst - paid_gst), ZERO)
+    if left_base <= ZERO:
+        raise RuleViolation("This ASF is already paid in full", code="AsfAlreadyPaid")
+    if base <= ZERO:
+        raise RuleViolation("Payment amount must be positive", code="PaymentAmount")
+    if base > left_base:
+        raise RuleViolation(
+            f"The ASF balance is {format_inr(left_base)} + GST {format_inr(left_gst)} = "
+            f"{format_inr(left_base + left_gst)}; the amount is more than that",
+            code="AsfOverpayment",
+        )
+    if base == left_base:
+        return AsfPart(base, left_gst, money(base + left_gst), True)
+    gst = min(money(base * gst_rate / Decimal(100)), left_gst)
+    return AsfPart(base, gst, money(base + gst), False)
+
+
+def asf_status_label(status: str, total: Decimal, paid: Decimal) -> str:
+    """What the ASF screen shows: NOT_YET_DUE, UNPAID, PART_PAID, PAID, WITHDRAWN or WITHDRAWN_WITH_CREDIT."""
+    if status == "WITHDRAWN":
+        return "WITHDRAWN_WITH_CREDIT" if paid > ZERO else "WITHDRAWN"
+    if status == "PAID" or (total > ZERO and paid >= total):
+        return "PAID"
+    if status == "RAISED":
+        return "PART_PAID" if paid > ZERO else "UNPAID"
+    return status
+
+
+def asf_status_after_payment(status: str, total: Decimal, paid: Decimal) -> str:
+    """Stored status after money moves on a charge. A withdrawn charge stays withdrawn (its paid part is a credit)."""
+    if status == "WITHDRAWN":
+        return "WITHDRAWN"
+    return "PAID" if paid >= total else "RAISED"
+
+
 def asf_rate_cap_check(previous_amount: Decimal | None, new_amount: Decimal, cap_percent: Decimal) -> str | None:
     """Agreement caps annual ASF revision at a percentage (default 5%). Returns warning text or None."""
     if previous_amount is None or previous_amount <= ZERO:
@@ -229,6 +288,83 @@ def asf_rate_cap_check(previous_amount: Decimal | None, new_amount: Decimal, cap
             f"in the membership agreement; an override reason is required"
         )
     return None
+
+
+# ---------------------------------------------------------------- cash limit (Income Tax Act s.269ST)
+def cash_limit_problem(amount: Decimal, earlier_cash_same_day: Decimal, limit: Decimal) -> str | None:
+    """Cash of `limit` (₹2,00,000) or more from one person in one payment, or in total on one day, is not allowed.
+    Returns the warning shown to staff, or None."""
+    from app.core.money import format_inr
+
+    amount, earlier = money(amount), money(earlier_cash_same_day)
+    if amount >= limit:
+        return (
+            f"Cash payment of {format_inr(amount)} refused: cash of {format_inr(limit)} or more from one person in one "
+            "payment is not allowed (Income Tax Act section 269ST). Use a bank method. Only an administrator can "
+            "override this, with a reason."
+        )
+    if earlier + amount >= limit:
+        return (
+            f"Cash payment refused: with this payment the member's cash on that day would total "
+            f"{format_inr(earlier + amount)} ({format_inr(earlier)} already received). Cash of {format_inr(limit)} or "
+            "more from one person on one day is not allowed (Income Tax Act section 269ST). Only an administrator "
+            "can override this, with a reason."
+        )
+    return None
+
+
+# ---------------------------------------------------------------- booking gates (Club8, 10-12-2026)
+@dataclass(frozen=True)
+class OverdueInstalment:
+    number: int
+    due_date: date
+    outstanding: Decimal
+
+
+def booking_payment_blockers(
+    *,
+    overdue: Sequence[OverdueInstalment],
+    open_default_notice: bool,
+    block_if_overdue: bool,
+    on_emi: bool,
+    total_price: Decimal,
+    paid: Decimal,
+    min_paid_percent: Decimal,
+    currency: str = "INR",
+) -> list[str]:
+    """Why a member may not book now (empty = may book). Settings `booking.block_if_overdue` and
+    `booking.emi_min_paid_percent` (0 turns the EMI rule off). Pure: the service passes the figures in."""
+    from app.core.money import format_money
+    from app.core.timeutil import fmt_date
+
+    out: list[str] = []
+    if block_if_overdue:
+        if overdue:
+            total = money(sum((o.outstanding for o in overdue), ZERO))
+            first = min(overdue, key=lambda o: (o.due_date, o.number))
+            if len(overdue) == 1:
+                out.append(
+                    f"Booking blocked: EMI {first.number} ({format_money(first.outstanding, currency)}) was due on "
+                    f"{fmt_date(first.due_date)} and is overdue. Record the payment before booking."
+                )
+            else:
+                out.append(
+                    f"Booking blocked: {len(overdue)} EMIs are overdue ({format_money(total, currency)}; the oldest "
+                    f"was due on {fmt_date(first.due_date)}). Record the payments before booking."
+                )
+        elif open_default_notice:
+            out.append("Booking blocked: the member has an open default notice.")
+    if on_emi and min_paid_percent > ZERO and total_price > ZERO:
+        needed = money(total_price * min_paid_percent / Decimal(100))
+        if paid < needed:
+            pct = (paid * 100 / total_price).to_integral_value(rounding="ROUND_FLOOR")
+            out.append(
+                f"Booking blocked: the member is on EMI and has paid {pct}% of the price "
+                f"({format_money(paid, currency)} of {format_money(total_price, currency)}); "
+                f"{min_paid_percent.normalize():f}% is needed before booking "
+                f"({format_money(needed - paid, currency)} more)."
+            )
+    return out
 
 
 # ---------------------------------------------------------------- default notice

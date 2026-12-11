@@ -20,8 +20,8 @@ from app.admin.models import Company
 from app.audit import service as audit
 from app.auth.models import User
 from app.core.db import TransactionalRoute
-from app.core.deps import SessionDep, require_permission
-from app.core.errors import NotFound, RuleViolation
+from app.core.deps import SessionDep, require_any_permission, require_permission
+from app.core.errors import Forbidden, NotFound, RuleViolation
 from app.core.scope import ScopeDep
 from app.core.timeutil import today_ist
 from app.reports import periods, queries, render
@@ -29,6 +29,21 @@ from app.reports.model import Report, to_json
 
 router = APIRouter(route_class=TransactionalRoute, prefix="/reports", tags=["reports"])
 ReportView = Depends(require_permission("report.view"))
+# Sales staff hold `report.sales`: the Sales performance report only (OPEN_QUESTIONS 54, answered 10-12-2026).
+AnyReport = Depends(require_any_permission("report.view", "report.sales"))
+SALES_ONLY = {"sales"}
+
+
+def _allowed_codes(user: User) -> set[str] | None:
+    """None = every report (report.view); otherwise the report codes the user may run."""
+    return None if "report.view" in user.permission_codes() else set(SALES_ONLY)
+
+
+def _check_report(user: User, code: str) -> None:
+    allowed = _allowed_codes(user)
+    if allowed is not None and code not in allowed:
+        raise Forbidden("Missing permission: report.view", code="PermissionDenied", extra={"missing": ["report.view"]})
+
 
 CATALOGUE = [
     {
@@ -123,9 +138,11 @@ async def _run(session: Any, code: str, f: queries.Filters) -> Report:
 
 
 @router.get("")
-async def catalogue(_: User = ReportView) -> dict[str, Any]:
-    """The reports and the period choices (no record data)."""
-    return {"reports": CATALOGUE, "presets": [{"code": k, "label": v} for k, v in periods.PRESETS.items()]}
+async def catalogue(user: User = AnyReport) -> dict[str, Any]:
+    """The reports the user may run and the period choices (no record data)."""
+    allowed = _allowed_codes(user)
+    reports = [c for c in CATALOGUE if allowed is None or c["code"] in allowed]
+    return {"reports": reports, "presets": [{"code": k, "label": v} for k, v in periods.PRESETS.items()]}
 
 
 @router.post("/performance")
@@ -140,15 +157,17 @@ async def performance(
 
 @router.post("/{code}")
 async def run_report(
-    code: str, body: ReportFilters, session: SessionDep, scope: ScopeDep, _: User = ReportView
+    code: str, body: ReportFilters, session: SessionDep, scope: ScopeDep, user: User = AnyReport
 ) -> dict[str, Any]:
+    _check_report(user, code)
     return to_json(await _run(session, code, _filters(body, scope, queries.SCREEN_LIMIT)))
 
 
 @router.post("/{code}/export")
 async def export_report(
-    code: str, body: ReportExport, session: SessionDep, scope: ScopeDep, user: User = ReportView
+    code: str, body: ReportExport, session: SessionDep, scope: ScopeDep, user: User = AnyReport
 ) -> Response:
+    _check_report(user, code)
     f = _filters(body, scope, queries.EXPORT_LIMIT)
     report = await _run(session, code, f)
     name = f"{code}-{f.start.isoformat()}-to-{f.end.isoformat()}"

@@ -129,7 +129,7 @@ test("client demo tour", async ({ page }) => {
   await expect(page.getByRole("cell", { name: "10", exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "Record payment" }).click();
   const dlg = page.getByRole("dialog", { name: "Record payment" });
-  await dlg.getByLabel("Amount", { exact: true }).fill("20000");
+  await dlg.getByLabel("Amount", { exact: true }).fill("80000"); // four EMIs ahead: 53% of the price paid, so an EMI member may book (D-BOOK-1)
   await dlg.getByLabel("Method", { exact: true }).selectOption({ label: "UPI" });
   await dlg.getByLabel("Transaction / approval reference", { exact: true }).fill(`TOUR-UPI-${tag}`);
   await page.screenshot({ path: path.join(OUT, "10-record-payment.png") });

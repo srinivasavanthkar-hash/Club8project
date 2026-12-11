@@ -53,7 +53,9 @@ export const STATUS_TONES: Record<string, Def> = {
   // ASF per year
   NOT_YET_DUE: { tone: "outline" },
   RAISED: { tone: "warning" },
+  UNPAID: { tone: "warning" },
   WITHDRAWN: { tone: "muted" },
+  WITHDRAWN_WITH_CREDIT: { tone: "info" },
   // Default notices
   OPEN: { tone: "danger-subtle", icon: AlertTriangle },
   CURED: { tone: "success" },

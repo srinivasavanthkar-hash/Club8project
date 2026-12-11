@@ -1047,6 +1047,11 @@
    {
     "membership_year": 2026,
     "status": "PAID",
+    "display_status": "PAID",
+    "amount_paid": "12600.00",
+    "balance": "0.00",
+    "balance_base": "0.00",
+    "credit": "0.00",
     "charge": {
      "id": "37017ef9-f634-49ce-82f4-2c30758199e8",
      "membership_year": 2026,
@@ -1068,54 +1073,99 @@
    {
     "membership_year": 2027,
     "status": "NOT_YET_DUE",
+    "display_status": "NOT_YET_DUE",
+    "amount_paid": "0.00",
+    "balance": "0.00",
+    "balance_base": "0.00",
+    "credit": "0.00",
     "charge": null,
     "receipt_numbers": []
    },
    {
     "membership_year": 2028,
     "status": "NOT_YET_DUE",
+    "display_status": "NOT_YET_DUE",
+    "amount_paid": "0.00",
+    "balance": "0.00",
+    "balance_base": "0.00",
+    "credit": "0.00",
     "charge": null,
     "receipt_numbers": []
    },
    {
     "membership_year": 2029,
     "status": "NOT_YET_DUE",
+    "display_status": "NOT_YET_DUE",
+    "amount_paid": "0.00",
+    "balance": "0.00",
+    "balance_base": "0.00",
+    "credit": "0.00",
     "charge": null,
     "receipt_numbers": []
    },
    {
     "membership_year": 2030,
     "status": "NOT_YET_DUE",
+    "display_status": "NOT_YET_DUE",
+    "amount_paid": "0.00",
+    "balance": "0.00",
+    "balance_base": "0.00",
+    "credit": "0.00",
     "charge": null,
     "receipt_numbers": []
    },
    {
     "membership_year": 2031,
     "status": "NOT_YET_DUE",
+    "display_status": "NOT_YET_DUE",
+    "amount_paid": "0.00",
+    "balance": "0.00",
+    "balance_base": "0.00",
+    "credit": "0.00",
     "charge": null,
     "receipt_numbers": []
    },
    {
     "membership_year": 2032,
     "status": "NOT_YET_DUE",
+    "display_status": "NOT_YET_DUE",
+    "amount_paid": "0.00",
+    "balance": "0.00",
+    "balance_base": "0.00",
+    "credit": "0.00",
     "charge": null,
     "receipt_numbers": []
    },
    {
     "membership_year": 2033,
     "status": "NOT_YET_DUE",
+    "display_status": "NOT_YET_DUE",
+    "amount_paid": "0.00",
+    "balance": "0.00",
+    "balance_base": "0.00",
+    "credit": "0.00",
     "charge": null,
     "receipt_numbers": []
    },
    {
     "membership_year": 2034,
     "status": "NOT_YET_DUE",
+    "display_status": "NOT_YET_DUE",
+    "amount_paid": "0.00",
+    "balance": "0.00",
+    "balance_base": "0.00",
+    "credit": "0.00",
     "charge": null,
     "receipt_numbers": []
    },
    {
     "membership_year": 2035,
     "status": "NOT_YET_DUE",
+    "display_status": "NOT_YET_DUE",
+    "amount_paid": "0.00",
+    "balance": "0.00",
+    "balance_base": "0.00",
+    "credit": "0.00",
     "charge": null,
     "receipt_numbers": []
    }

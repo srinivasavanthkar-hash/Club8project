@@ -194,7 +194,8 @@ async def run_demo(c: Client, seed: int | None = None) -> dict[str, Any]:
     member = _ok(await c.post(f"/api/v1/members/{mid}/approve", json={"comments": "Demo approval"}))
     assert member["status"] == "ACTIVE" and member["approved_by"]
 
-    # ---- 3. Down payment (recorded at conversion by card), EMI schedule, one EMI payment + receipt
+    # ---- 3. Down payment (recorded at conversion by card), EMI schedule, four EMIs paid ahead + receipt. With them
+    # 1,35,000 of 2,55,000 (53%) is paid, so the EMI member may book (D-BOOK-1: at least 50% paid, nothing overdue).
     await c.login("demo.finance")
     pays = _ok(await c.get(f"/api/v1/members/{mid}/payments"))
     down = next(p for p in pays if p["payment_type_code"] == "DOWN_PAYMENT")
@@ -208,7 +209,7 @@ async def run_demo(c: Client, seed: int | None = None) -> dict[str, Any]:
             f"/api/v1/members/{mid}/payments",
             json={
                 "payment_type_code": "MEMBERSHIP_EMI",
-                "base_amount": "20000.00",
+                "base_amount": "80000.00",
                 "payment_date": today.isoformat(),
                 "payment_method_id": upi["id"],
                 "transaction_ref": f"DEMO-UPI-{tag}",
@@ -218,7 +219,7 @@ async def run_demo(c: Client, seed: int | None = None) -> dict[str, Any]:
     )
     assert emi["payment"]["receipt_number"] and emi["payment"]["receipt_document_id"]
     assert emi["payment"]["gst_amount"] == "0.00"  # GST applies to ASF only
-    assert emi["allocations"][0]["amount"] == "20000.00"
+    assert [a["amount"] for a in emi["allocations"]] == ["20000.00"] * 4  # oldest instalments first
 
     # ---- 4. Reservation: ASF (+5% GST) raised at booking
     await c.login("demo.reservations")

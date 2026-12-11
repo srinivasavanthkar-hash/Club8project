@@ -141,6 +141,11 @@ async def asf_status(
         AsfYearStatus(
             membership_year=r["membership_year"],
             status=r["status"],
+            display_status=r["display_status"],
+            amount_paid=r["amount_paid"],
+            balance=r["balance"],
+            balance_base=r["balance_base"],
+            credit=r["credit"],
             charge=AsfChargeOut.model_validate(r["charge"]) if r["charge"] else None,
             receipt_numbers=r["receipt_numbers"],
         )

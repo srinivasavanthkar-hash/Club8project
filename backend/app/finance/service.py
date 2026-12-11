@@ -16,12 +16,12 @@ from app.admin.models import Company, PaymentMethod, PaymentType, TaxRate
 from app.admin.service import effective_rate
 from app.audit import service as audit
 from app.auth.models import User
-from app.core.errors import Conflict, NotFound, RuleViolation
+from app.core.errors import Conflict, NotFound, OverrideRequired, RuleViolation
 from app.core.money import ZERO, money
 from app.core.repository import get_or_404
 from app.core.scope import Scope, by_member, member_filter
 from app.core.sequences import receipt_number
-from app.core.settings_store import get_setting
+from app.core.settings_store import get_setting, get_settings_map
 from app.core.timeutil import today_ist
 from app.correspondence import letters
 from app.finance import domain
@@ -51,9 +51,7 @@ async def _payment_type(session: AsyncSession, code: str) -> PaymentType:
 async def _method(session: AsyncSession, method_id: uuid.UUID) -> PaymentMethod:
     pm = await session.get(PaymentMethod, method_id)
     if pm is None or not pm.is_active:
-        raise RuleViolation(
-            "Payment method is not available (Cash is disabled per the agreement)", code="PaymentMethod"
-        )
+        raise RuleViolation("Payment method is not available", code="PaymentMethod")
     return pm
 
 
@@ -144,16 +142,19 @@ async def record_payment(
                 "next booking that uses that year",
                 code="AsfWithdrawn",
             )
-        if asf.amount_paid != ZERO or money(data.base_amount) != asf.base_amount:
-            # D-14: an ASF charge is settled by one payment of its full base amount (+GST)
-            raise RuleViolation(
-                f"ASF must be paid in full: base {asf.base_amount} + GST {asf.gst_amount}",
-                code="AsfFullPaymentRequired",
-            )
         gst_rate = asf.gst_rate  # GST at the rate fixed when the charge was raised
     elif pt.gst_applicable:
         gst_rate = await gst_rate_for(session, pt.tax_code or "GST", data.payment_date)
     rate, gst, total = domain.gst_for(pt.gst_applicable or pt.code == "ASF", data.base_amount, gst_rate)
+    if asf is not None:
+        # D-14 (revised 10-12-2026): ASF may be paid in parts. Each part carries GST at the charge's rate; the part
+        # that clears the base balance takes the remaining GST, so the parts add up to the charge exactly.
+        paid_base, paid_gst = await _asf_paid_parts(session, asf.id)
+        split = domain.asf_part_payment(
+            asf.base_amount, asf.gst_amount, asf.gst_rate, paid_base, paid_gst, money(data.base_amount)
+        )
+        gst, total = split.gst, split.total
+    cash_override = await _cash_limit_check(session, member, pm, data, total, user)
 
     company = await session.get(Company, member.company_id)
     assert company is not None
@@ -190,7 +191,7 @@ async def record_payment(
         allocations, credit = await _allocate(session, member, p, data.allocate_to)
     if asf is not None:
         asf.amount_paid = money(asf.amount_paid + total)
-        asf.status = "PAID" if asf.amount_paid >= asf.total_amount else "RAISED"
+        asf.status = domain.asf_status_after_payment(asf.status, asf.total_amount, asf.amount_paid)
     if generate_receipt:
         await _receipt_doc(session, member, p, pm, user)
     audit.record(
@@ -202,9 +203,67 @@ async def record_payment(
         entity_ref=p.receipt_number,
         member_id=member.id,
     )
+    if cash_override:
+        audit.record(
+            session,
+            "CASH_LIMIT_OVERRIDE",
+            f"Cash payment {p.receipt_number} of {p.total_amount} {p.currency} recorded above the section 269ST limit. "
+            f"{cash_override}. Reason: {data.cash_override_reason}",
+            entity_type="payments",
+            entity_id=p.id,
+            entity_ref=p.receipt_number,
+            member_id=member.id,
+        )
     await check_default_cure(session, member, user)
     await session.flush()
     return p, allocations, credit
+
+
+async def _asf_paid_parts(session: AsyncSession, asf_id: uuid.UUID) -> tuple[Decimal, Decimal]:
+    """Base and GST received so far on one ASF charge (reversals and adjustments included)."""
+    base, gst = (
+        await session.execute(
+            select(
+                func.coalesce(func.sum(Payment.base_amount), 0), func.coalesce(func.sum(Payment.gst_amount), 0)
+            ).where(Payment.asf_charge_id == asf_id, Payment.deleted_at.is_(None))
+        )
+    ).one()
+    return money(base), money(gst)
+
+
+async def _cash_limit_check(
+    session: AsyncSession, member: Member, pm: PaymentMethod, data: PaymentIn, total: Decimal, user: User
+) -> str | None:
+    """Section 269ST (Club8, 10-12-2026): refuse cash of the limit or more from one member in one payment or on one
+    day. Only a user with `payment.cash_override` (ADMIN) may go ahead, with a reason. Returns the problem text when
+    it was overridden, None when there was nothing to override."""
+    if pm.code != "CASH" or data.currency != "INR":
+        return None
+    limit = money(str(await get_setting(session, "finance.cash_limit_inr")))
+    earlier = (
+        await session.execute(
+            select(func.coalesce(func.sum(Payment.total_amount), 0))
+            .join(PaymentMethod, PaymentMethod.id == Payment.payment_method_id)
+            .where(
+                Payment.member_id == member.id,
+                Payment.payment_date == data.payment_date,
+                Payment.currency == "INR",
+                PaymentMethod.code == "CASH",
+                Payment.deleted_at.is_(None),
+            )
+        )
+    ).scalar_one()
+    problem = domain.cash_limit_problem(total, money(earlier), limit)
+    if problem is None:
+        return None
+    reason = (data.cash_override_reason or "").strip()
+    if "payment.cash_override" in user.permission_codes() and len(reason) >= 5:
+        return problem
+    raise OverrideRequired(
+        problem,
+        code="CashLimit",
+        extra={"can_override": "payment.cash_override" in user.permission_codes(), "limit": str(limit)},
+    )
 
 
 async def _allocate(
@@ -303,7 +362,7 @@ async def correct_payment(session: AsyncSession, payment_id: uuid.UUID, data: Co
         asf = await session.get(AsfCharge, orig.asf_charge_id, with_for_update=True)
         if asf:
             asf.amount_paid = money(asf.amount_paid + delta)
-            asf.status = "PAID" if asf.amount_paid >= asf.total_amount else "RAISED"
+            asf.status = domain.asf_status_after_payment(asf.status, asf.total_amount, asf.amount_paid)
     audit.record(
         session,
         "PAYMENT_CORRECTION",
@@ -553,6 +612,7 @@ async def raise_asf_for_booking(
     )
     created = []
     again: set[uuid.UUID] = set()
+    credits_used: dict[uuid.UUID, Decimal] = {}
     for r in decision.to_raise:
         fields = {
             "raised_on": booking_date,
@@ -567,9 +627,14 @@ async def raise_asf_for_booking(
         }
         old = state.get(r.membership_year)
         if old is not None:  # WITHDRAWN earlier: raise the same row again at today's rate (unique per member/year)
+            credit = old.amount_paid  # the paid part kept as a credit when it was withdrawn (never refunded)
             for k, v in fields.items():
                 setattr(old, k, v)
-            old.status, old.amount_paid, old.withdrawn_on, old.withdrawn_reason = "RAISED", ZERO, None, None
+            old.withdrawn_on, old.withdrawn_reason = None, None
+            old.amount_paid = credit
+            old.status = domain.asf_status_after_payment("RAISED", old.total_amount, credit)
+            if credit > ZERO:
+                credits_used[old.id] = credit
             c = old
             again.add(c.id)
         else:
@@ -583,7 +648,13 @@ async def raise_asf_for_booking(
             session,
             "ASF_RAISED",
             f"ASF for membership year {c.membership_year} raised{' again' if c.id in again else ''}: "
-            f"{c.total_amount} {c.currency} incl. GST ({c.reason})",
+            f"{c.total_amount} {c.currency} incl. GST ({c.reason})"
+            + (
+                f"; credit of {credits_used[c.id]} {c.currency} kept from the earlier withdrawal applied, "
+                f"balance {money(max(c.total_amount - c.amount_paid, ZERO))} {c.currency}"
+                if c.id in credits_used
+                else ""
+            ),
             entity_type="asf_charges",
             entity_id=c.id,
             member_id=member.id,
@@ -619,20 +690,26 @@ async def preview_asf(
         rate_on=lambda _d: rate,  # type: ignore[arg-type,return-value]
         charge_unraised_saved_source=bool(await get_setting(session, "asf.charge_unraised_saved_source")),
     )
-    out = [
-        {
-            "membership_year": r.membership_year,
-            "base": str(r.base),
-            "gst_rate": str(r.gst_rate),
-            "gst": str(r.gst),
-            "total": str(r.total),
-            "currency": r.currency,
-            "reason": r.reason,
-            "new": True,
-        }
-        for r in decision.to_raise
-    ]
     by_year = {c.membership_year: c for c in existing}
+    out = []
+    for r in decision.to_raise:
+        old = by_year.get(r.membership_year)
+        credit = old.amount_paid if old is not None and old.status == "WITHDRAWN" else ZERO
+        out.append(
+            {
+                "membership_year": r.membership_year,
+                "base": str(r.base),
+                "gst_rate": str(r.gst_rate),
+                "gst": str(r.gst),
+                "total": str(r.total),
+                "currency": r.currency,
+                "reason": r.reason,
+                "new": True,
+                # paid part of an earlier, withdrawn charge for this year, applied to this one
+                "credit": str(money(credit)),
+                "balance": str(money(max(r.total - credit, ZERO))),
+            }
+        )
     for y in decision.link_existing:
         c = by_year[y]
         out.append(
@@ -642,6 +719,8 @@ async def preview_asf(
                 "status": c.status,
                 "new": False,
                 "currency": c.currency,
+                "amount_paid": str(c.amount_paid),
+                "balance": str(money(max(c.total_amount - c.amount_paid, ZERO))),
             }
         )
     return out
@@ -671,8 +750,8 @@ async def withdraw_unpaid_asf(
     charges = list((await session.execute(q if dry_run else q.with_for_update(of=AsfCharge))).scalars())
     withdrawn: list[int] = []
     for c in charges:
-        if c.status != "RAISED" or c.amount_paid != ZERO:
-            continue  # paid (or part paid, which D-14 forbids anyway): never touched
+        if c.status != "RAISED":
+            continue  # fully paid (never refunded or changed) or already withdrawn
         others = (
             await session.execute(
                 select(func.count())
@@ -693,11 +772,23 @@ async def withdraw_unpaid_asf(
             continue
         c.status, c.withdrawn_on, c.withdrawn_reason = "WITHDRAWN", on or today_ist(), why[:300]
         c.updated_by = user.id if user else None
+        if c.amount_paid > ZERO:
+            # Part paid (Club8, 10-12-2026): the unpaid balance is withdrawn; the paid part is never refunded and is
+            # kept as a credit against this year's ASF if the member books in this year again.
+            what = (
+                f"Unpaid balance {money(c.total_amount - c.amount_paid)} {c.currency} of the ASF for membership year "
+                f"{c.membership_year} withdrawn; {c.amount_paid} {c.currency} already paid is kept as a credit "
+                f"against that year's ASF"
+            )
+        else:
+            what = (
+                f"Unpaid ASF for membership year {c.membership_year} ({c.total_amount} {c.currency} incl. GST) "
+                "withdrawn"
+            )
         audit.record(
             session,
             "ASF_WITHDRAWN",
-            f"Unpaid ASF for membership year {c.membership_year} ({c.total_amount} {c.currency} incl. GST) "
-            f"withdrawn: {why}",
+            f"{what}: {why}",
             entity_type="asf_charges",
             entity_id=c.id,
             member_id=c.member_id,
@@ -716,23 +807,56 @@ async def unpaid_asf_years(session: AsyncSession, reservation_id: uuid.UUID) -> 
     return sorted(set(rows))
 
 
+async def unpaid_asf_balances(session: AsyncSession, reservation_id: uuid.UUID) -> dict[int, str]:
+    """Amount still owed (incl. GST, formatted) per membership year on the charges a reservation needs."""
+    from app.core.money import format_money
+
+    rows = (
+        await session.execute(
+            select(AsfCharge.membership_year, AsfCharge.total_amount, AsfCharge.amount_paid, AsfCharge.currency)
+            .join(ReservationAsfLink, ReservationAsfLink.asf_charge_id == AsfCharge.id)
+            .where(ReservationAsfLink.reservation_id == reservation_id, AsfCharge.status == "RAISED")
+        )
+    ).all()
+    return {y: format_money(money(t - p), cur) for y, t, p, cur in rows}
+
+
 async def asf_status(session: AsyncSession, member: Member) -> list[dict[str, Any]]:
     charges = {
         c.membership_year: c
         for c in (await session.execute(select(AsfCharge).where(AsfCharge.member_id == member.id))).scalars()
     }
     receipts: dict[uuid.UUID, list[str]] = {}
+    paid_base: dict[uuid.UUID, Decimal] = {}
     for p in (
-        await session.execute(select(Payment).where(Payment.member_id == member.id, Payment.asf_charge_id.is_not(None)))
+        await session.execute(
+            select(Payment).where(
+                Payment.member_id == member.id, Payment.asf_charge_id.is_not(None), Payment.deleted_at.is_(None)
+            )
+        )
     ).scalars():
         receipts.setdefault(p.asf_charge_id, []).append(p.receipt_number)  # type: ignore[arg-type]
+        paid_base[p.asf_charge_id] = paid_base.get(p.asf_charge_id, ZERO) + p.base_amount  # type: ignore[index,arg-type]
     out = []
     for y in range(member.first_year_of_use, member.last_year_of_use + 1):
         c = charges.get(y)
+        live = c is not None and c.status != "WITHDRAWN"
         out.append(
             {
                 "membership_year": y,
                 "status": c.status if c else "NOT_YET_DUE",
+                # UNPAID / PART_PAID / PAID / WITHDRAWN / WITHDRAWN_WITH_CREDIT / NOT_YET_DUE
+                "display_status": domain.asf_status_label(c.status, c.total_amount, c.amount_paid)
+                if c
+                else "NOT_YET_DUE",
+                "amount_paid": str(c.amount_paid) if c else "0.00",
+                "balance": str(money(max(c.total_amount - c.amount_paid, ZERO))) if live and c else "0.00",
+                # base amount still owed (GST is added on top); paying exactly this clears the charge
+                "balance_base": str(money(max(c.base_amount - paid_base.get(c.id, ZERO), ZERO)))
+                if live and c
+                else "0.00",
+                # the paid part of a withdrawn charge, kept against this year's ASF (never refunded)
+                "credit": str(c.amount_paid) if c and c.status == "WITHDRAWN" else "0.00",
                 "charge": c,
                 "receipt_numbers": receipts.get(c.id, []) if c else [],
             }
@@ -756,6 +880,45 @@ async def overdue_amount(session: AsyncSession, member_id: uuid.UUID, today: dat
         )
     ).scalar_one()
     return money(v)
+
+
+async def booking_blockers(session: AsyncSession, member: Member, today: date | None = None) -> list[str]:
+    """Club8's booking rules (10-12-2026): nothing overdue, and an EMI member has paid at least
+    `booking.emi_min_paid_percent` of the price (price + admin fees). Shown on the quote, enforced on request,
+    reschedule, approval and confirmation."""
+    today = today or today_ist()
+    s = await get_settings_map(session, ["booking.block_if_overdue", "booking.emi_min_paid_percent"])
+    rows = (
+        await session.execute(
+            select(
+                ScheduleInstalment.number,
+                ScheduleInstalment.due_date,
+                ScheduleInstalment.amount_due,
+                ScheduleInstalment.amount_paid,
+            )
+            .join(PaymentSchedule)
+            .where(ScheduleInstalment.member_id == member.id, PaymentSchedule.is_active.is_(True))
+        )
+    ).all()
+    overdue = [
+        domain.OverdueInstalment(n, d, money(due - paid)) for n, d, due, paid in rows if d < today and paid < due
+    ]
+    emi_paid = sum((money(paid) for _, _, _, paid in rows), ZERO)
+    notice = (
+        await session.execute(
+            select(func.count()).where(DefaultNotice.member_id == member.id, DefaultNotice.status == "OPEN")
+        )
+    ).scalar_one()
+    return domain.booking_payment_blockers(
+        overdue=overdue,
+        open_default_notice=bool(notice),
+        block_if_overdue=bool(s["booking.block_if_overdue"]),
+        on_emi=member.balance_mode == "EMI",
+        total_price=member.total_price,
+        paid=money(member.down_payment_amount + emi_paid),
+        min_paid_percent=Decimal(str(s["booking.emi_min_paid_percent"] or 0)),
+        currency=member.currency,
+    )
 
 
 async def issue_default_notice(session: AsyncSession, member_id: uuid.UUID, user: User) -> DefaultNotice:

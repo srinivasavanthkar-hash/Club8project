@@ -194,6 +194,70 @@ class DeductionCalc:
     explanation: str
 
 
+MULTIPLIER_PLACES = Decimal("0.00000001")  # deduction_matrix.multiplier is numeric(12,8): 1/3 -> 0.33333333
+_SUM_PLACES = Decimal("0.0001")  # a stay's exact total is taken to 4 places before rounding to the half night
+
+
+def rule_multiplier(
+    booked: tuple[str, str, str], purchased: tuple[str, str, str], rules: Sequence[MatrixRule]
+) -> tuple[Decimal, str]:
+    """Nights used per night booked, and where it came from. Most specific matching rule wins; 1:1 when the booking
+    matches the purchase and no rule says otherwise; any other combination is blocked."""
+    candidates = [r for r in rules if r.matches(booked, purchased)]
+    if candidates:
+        return max(candidates, key=lambda r: r.specificity).multiplier, "night rules"
+    if booked == purchased:
+        return Decimal(1), "default 1:1 (booking matches purchase)"
+    raise RuleViolation(
+        f"No night rule is configured for booking {'/'.join(booked)} against purchased {'/'.join(purchased)}",
+        code="NoDeductionRule",
+    )
+
+
+def _fmt(d: Decimal) -> str:
+    """A multiplier as people read it: 2, 1.5, 0.33 (never 2.00000000)."""
+    q = d.quantize(Decimal("0.01")) if d != d.quantize(Decimal("0.01")) else d
+    return f"{q.normalize():f}"
+
+
+def calculate_stay_deduction(
+    night_seasons: Sequence[str],
+    booked_category: str,
+    booked_unit_type: str,
+    purchased: tuple[str, str, str],
+    rules: Sequence[MatrixRule],
+    rounding_mode: str = "UP",
+) -> DeductionCalc:
+    """Nights used for one room (Club8 night rules v3, confirmed 10-12-2026): each night is priced with its own
+    season, nights used = sum over nights of (category rate x room-type rate + season extra), which the night-rules
+    table holds per cell; the stay's total is then rounded (default UP) to the half night."""
+    if len(night_seasons) < 1:
+        raise RuleViolation("Stay must be at least one night", code="StayNights")
+    per_season: dict[str, tuple[int, Decimal, str]] = {}
+    exact = ZERO
+    for season in night_seasons:
+        if season not in per_season:
+            mult, src = rule_multiplier((booked_category, season, booked_unit_type), purchased, rules)
+            per_season[season] = (0, mult, src)
+        n, mult, src = per_season[season]
+        per_season[season] = (n + 1, mult, src)
+        exact += mult
+    exact = exact.quantize(_SUM_PLACES)
+    deduct = round_to_half_night(exact, rounding_mode)
+    stay = len(night_seasons)
+    parts = [f"{n} x {s} {_fmt(m)}" for s, (n, m, _src) in per_season.items()]
+    srcs = sorted({src for _n, _m, src in per_season.values()})
+    mult_shown = next(iter(per_season.values()))[1] if len(per_season) == 1 else (exact / stay).quantize(_SUM_PLACES)
+    rounded = "" if deduct == exact else f" = {_fmt(exact)}, rounded {rounding_mode.lower()} to the half night"
+    return DeductionCalc(
+        stay,
+        mult_shown,
+        deduct,
+        f"{stay} night(s): {' + '.join(parts)}{rounded} = {deduct} entitlement night(s) "
+        f"({', '.join(srcs)}; booked {booked_category}/{booked_unit_type}, purchased {'/'.join(purchased)})",
+    )
+
+
 def calculate_deduction(
     stay_nights: int,
     booked: tuple[str, str, str],  # (category, season, unit_type) codes
@@ -201,29 +265,10 @@ def calculate_deduction(
     rules: Sequence[MatrixRule],
     rounding_mode: str = "UP",
 ) -> DeductionCalc:
+    """Every night in the same season (see calculate_stay_deduction for a stay across seasons)."""
     if stay_nights < 1:
         raise RuleViolation("Stay must be at least one night", code="StayNights")
-    candidates = [r for r in rules if r.matches(booked, purchased)]
-    if candidates:
-        best = max(candidates, key=lambda r: r.specificity)
-        mult = best.multiplier
-        src = "matrix rule"
-    elif booked == purchased:
-        mult, src = Decimal(1), "default 1:1 (booking matches purchase)"
-    else:
-        raise RuleViolation(
-            "No deduction-matrix rule is configured for booking "
-            f"{'/'.join(booked)} against purchased {'/'.join(purchased)}",
-            code="NoDeductionRule",
-        )
-    deduct = round_to_half_night(Decimal(stay_nights) * mult, rounding_mode)
-    return DeductionCalc(
-        stay_nights,
-        mult,
-        deduct,
-        f"{stay_nights} night(s) x {mult} ({src}; booked {'/'.join(booked)}, purchased "
-        f"{'/'.join(purchased)}) = {deduct} entitlement night(s)",
-    )
+    return calculate_stay_deduction([booked[1]] * stay_nights, booked[0], booked[2], purchased, rules, rounding_mode)
 
 
 # ---------------------------------------------------------------- reschedule adjust

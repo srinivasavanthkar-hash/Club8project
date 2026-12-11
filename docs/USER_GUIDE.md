@@ -128,8 +128,14 @@ reported under the box and is not saved.
   * Rates are **effective-dated**: add a new row from a later date; the previous row is closed automatically and
     the current row is highlighted. ASF amounts cannot be edited (add a new rate). ASF increases above 5% need an
     override reason and the special permission.
-  * In the **night-deduction matrix**, "Any" matches every value and the most specific row wins (e.g. "Purchased
-    Studio, booked One-Bedroom: 1.5 nights per night").
+  * **Night rules** hold how many entitlement nights one night booked uses, for every combination of what the member
+    bought and what they book (category × season × room type: 18 × 18 cells for Club8). To load Club8's table, use
+    **Import night rules (Excel)** at the top of the table: choose the workbook (the "Full table (per night)" sheet:
+    what was bought down the side, what is booked across the top, e.g. "Classic Blue Studio"), set **Applies from**,
+    press **Check file**, read the result (how many cells change; every problem with its cell, e.g. "Cell F5: empty"),
+    then **Load**. Nothing is loaded while any cell has a problem; the rules in force the day before are closed.
+    Cells may be numbers or fractions such as 1/3. Single rows can still be added by hand: "Any" matches every value
+    and the most specific row wins.
   * **Letter templates**: edit the wording in the large text box and press **Preview with sample data** to see the
     letter with its letterhead, filled with fictitious sample details. The logo, company name and address are added
     automatically.
@@ -140,24 +146,36 @@ reported under the box and is not saved.
   year, the EMI schedule and the payment ledger.
 * **Generate EMI schedule** uses the application's EMI details. If EMI × count ≠ balance, the last instalment is
   adjusted and a warning is shown. Editing an instalment requires a reason.
-* **Record payment**: choose the type and method (Cash is disabled), enter the reference, and a PDF receipt is
+* **Record payment**: choose the type and method, enter the reference, and a PDF receipt is
   produced (with the brand's logo, the payment type by name, e.g. "Down payment", and ₹ amounts). EMI payments are
   applied to the oldest instalments first; any overpayment is kept as credit. For a **booking fee**, upgrade charge
   or additional nights, choose the stay from the **Reservation** list (type its number, resort or month to search).
 * **Opening a document** (receipt, notice, voucher) shows "Opening…" until it appears. If it takes too long, use
   **Download**; if it cannot be produced, the message says why (e.g. "PDF engine unavailable": tell your
   administrator). The CRM never issues a plain-text receipt.
-* **Pay ASF** appears on each raised ASF year. ASF is paid in full (base + 5% GST) in one payment.
+* **Cash** is accepted, except that **cash of ₹2,00,000 or more from one member in one payment, or in total on one
+  day, is refused** (Income Tax Act section 269ST): the screen says so and the payment is not saved. Use a bank method
+  instead. Only an **administrator** can accept such a payment, by giving a reason; the override and the reason go
+  into the activity log.
+* **Pay ASF** appears on each year whose ASF is raised and not yet fully paid. The ASF table shows, per year, the
+  **ASF + GST**, the amount **paid** and the **balance**. The ASF can be paid **in parts**: the amount is filled in
+  with the base still owed; enter less for a part payment (GST at the charge's rate is added and shown before you
+  save). The part that clears the balance takes exactly the GST still owed, so the parts always add up to the charge.
+  A booking is confirmed only once that year's ASF, with GST, is fully paid.
+* If a booking is cancelled or declined and no other booking uses that year, the **unpaid balance** of its ASF is
+  withdrawn. Money already paid is **never refunded**: it is kept as a **credit** for that year's ASF (shown in the
+  ASF table as "Credit … kept for this year's ASF") and counts towards the ASF if the member books in that year again.
 * **Correct**: never edit a payment. Use *Correct* to post a reversal or a signed adjustment with a reason.
 * **Issue default notice** (members with overdue EMIs): a PDF notice with a 14-day deadline is generated and filed.
   If the overdue amount is paid in time, the member returns to Active automatically.
 * **Finance dashboard**: overdue EMIs, reservations waiting on ASF, and members in default with days remaining,
   filterable by company and managers.
 
-## Reports (Administrator, Management, Finance)
+## Reports (Administrator, Management, Finance; Sales: Sales performance only)
 * **Reports** in the left menu lists six reports: *Outstanding ASF*, *Pending and overdue payments*, *Collections*,
   *Sales performance*, *Nights and reservations*, *Default notices and terminations*. Each shows only the records your
-  role lets you see.
+  role lets you see. **Sales** staff see the *Sales performance* report only (permission `report.sales`), with all
+  sales, and not the dashboard's Performance area.
 * Choose a **Period** (this month, last month, this quarter, this half-year (April–September or October–March), this
   financial year (April–March), last financial year, or *Custom* with two dates), and optionally a company,
   relationship manager, team manager or currency, then **Show report**.
@@ -180,8 +198,17 @@ reported under the box and is not saved.
   submit, the screen shows **how many entitlement nights will be used and from which years** (saved, current,
   borrowed), any paid additional nights, and the **ASF payable**. Warnings (booking window, occupancy, gift/rent
   rules) explain what is needed.
+* **Nights used** follow Club8's night rules: for each night, *category rate × room-type rate + season extra*, using
+  that night's own season, so a stay across White and Red nights is priced night by night. The stay's total is
+  rounded up to the half night. The screen shows the working, e.g. "4 night(s): 2 x WHITE 1.5 + 2 x RED 2 = 7.0".
+* **A member cannot book** while an EMI is overdue or a default notice is open, and a member paying **by EMI cannot
+  book until at least 50% of the price** (price + admin fees) is paid. The screen says why, e.g. "Booking blocked:
+  the member is on EMI and has paid 42% of the price (₹1,26,000.00 of ₹3,00,000.00); 50% is needed before booking
+  (₹24,000.00 more)." The same checks apply when a booking is approved and confirmed. Both rules are settings
+  (Admin → Business-rule settings: `booking.block_if_overdue`, `booking.emi_min_paid_percent`), on by default.
 * On the reservation page: **Approve** (deducts nights), then **Confirm** with the property's confirmation number.
-  Confirmation is blocked until the ASF for the years used is paid.
+  Confirmation is blocked until the ASF (with GST) for the years used is fully paid; the message shows each year's
+  balance.
 * **Reschedule** keeps the original dates in the history; the nights are adjusted, never deducted twice. A third
   reschedule needs a manager.
 * **Decline / Cancel** need a reason. Cancelling a confirmed booking needs the member's written request (link

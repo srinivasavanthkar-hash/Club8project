@@ -79,7 +79,7 @@ function QuoteSummary({ q, f, set, loading, ready }: { q?: Quote; f: Form; set: 
             ))}
           </ul>
         )}
-        <p className="text-sm text-fg-muted">ASF payable: {newAsf.map((a) => `${a.membership_year}: ${formatMoney(a.total, a.currency)} incl. GST`).join(", ") || "none (already raised for these years)"}</p>
+        <p className="text-sm text-fg-muted">ASF payable: {newAsf.map((a) => `${a.membership_year}: ${formatMoney(a.total, a.currency)} incl. GST` + (Number(a.credit ?? 0) > 0 ? ` (credit ${formatMoney(a.credit!, a.currency)} already paid, balance ${formatMoney(a.balance ?? a.total, a.currency)})` : "")).join(", ") || "none (already raised for these years)"}</p>
         {newAsf.length > 0 && <p className="mt-1 text-xs text-fg-subtle">Confirmation stays blocked until this ASF is paid.</p>}
       </section>
 

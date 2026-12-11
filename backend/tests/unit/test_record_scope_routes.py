@@ -39,6 +39,7 @@ NOT_RECORD_DATA = {
     "GET /api/v1/admin/master/{slug}": "master data",
     "POST /api/v1/admin/master/{slug}": "master data",
     "PATCH /api/v1/admin/master/{slug}/{item_id}": "master data",
+    "POST /api/v1/admin/night-rules/import": "master data (night rules from Excel)",
     "GET /api/v1/admin/users": "staff accounts",
     "POST /api/v1/admin/users": "staff accounts",
     "GET /api/v1/admin/staff": "staff accounts",

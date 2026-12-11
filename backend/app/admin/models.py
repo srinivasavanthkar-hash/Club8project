@@ -120,7 +120,9 @@ class DeductionMatrix(Base, UUIDPk, Timestamps, Versioned, EffectiveDated):
     purchased_category: Mapped[str | None] = mapped_column(String(40))
     purchased_season: Mapped[str | None] = mapped_column(String(40))
     purchased_unit_type: Mapped[str | None] = mapped_column(String(40))
-    multiplier: Mapped[Decimal] = mapped_column(Numeric(6, 3))
+    # Nights used per night booked. 8 decimals so thirds (Supreme -> Classic) add up exactly once a stay's total is
+    # taken to 4 places (entitlement/domain.calculate_stay_deduction).
+    multiplier: Mapped[Decimal] = mapped_column(Numeric(12, 8))
     __table_args__ = (CheckConstraint("multiplier > 0", name="multiplier_pos"),)
 
 

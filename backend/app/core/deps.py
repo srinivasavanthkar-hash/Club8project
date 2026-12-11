@@ -79,5 +79,21 @@ def require_permission(*codes: str) -> Callable[..., Coroutine[Any, Any, User]]:
     return _dep
 
 
+def require_any_permission(*codes: str) -> Callable[..., Coroutine[Any, Any, User]]:
+    """At least one of the listed permissions is required (the route narrows further, e.g. which report)."""
+
+    async def _dep(user: CurrentUser) -> User:
+        have = user.permission_codes()
+        if not any(c in have for c in codes):
+            raise Forbidden(
+                f"Missing permission: one of {', '.join(codes)}",
+                code="PermissionDenied",
+                extra={"missing": list(codes)},
+            )
+        return user
+
+    return _dep
+
+
 def has_permission(user: User, code: str) -> bool:
     return code in user.permission_codes()

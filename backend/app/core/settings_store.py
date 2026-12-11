@@ -15,6 +15,10 @@ DEFAULTS: dict[str, Any] = {
     "booking.min_working_days": 7,
     "booking.max_months": 12,
     "booking.weekend_days": [6],  # date.weekday(): Sunday
+    # Club8, 10-12-2026: no booking while an EMI is overdue (or a default notice is open), and an EMI member books
+    # only once this percentage of the price (price + admin fees) is paid; 0 turns the EMI rule off.
+    "booking.block_if_overdue": True,
+    "booking.emi_min_paid_percent": 50,
     "reservation.max_reschedules": 2,
     "entitlement.save_years": 2,
     "entitlement.borrow_years": 2,
@@ -26,6 +30,9 @@ DEFAULTS: dict[str, Any] = {
     "asf.withdraw_unpaid_on_cancel": True,
     "finance.default_notice_days": 14,
     "finance.emi_due_day": 1,
+    # Income Tax Act s.269ST: cash of this amount (INR) or more from one member in one payment or on one day is refused
+    # unless an administrator overrides it with a reason (Club8, 10-12-2026).
+    "finance.cash_limit_inr": "200000",
     "member.require_signed_agreement": True,
     "member.min_kyc_ids_per_applicant": 1,
     "member.min_applicant_age": 18,

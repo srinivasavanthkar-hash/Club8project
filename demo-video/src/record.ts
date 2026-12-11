@@ -199,10 +199,10 @@ const SECTIONS: Section[] = [
       await page.getByRole("cell", { name: "10", exact: true }).first().waitFor();
       await d.settle();
       await d.pause(2000);
-      await d.caption("Recording a payment: Cash is not offered, and a reference is required.");
+      await d.caption("Recording a payment: four EMIs paid ahead, with a reference.");
       await d.click(page.getByRole("button", { name: "Record payment" }));
       const dlg = page.getByRole("dialog", { name: "Record payment" });
-      await d.type(dlg.getByLabel("Amount", { exact: true }), "20000");
+      await d.type(dlg.getByLabel("Amount", { exact: true }), "80000"); // four EMIs ahead: an EMI member books from 50% paid (D-BOOK-1)
       await d.select(dlg.getByLabel("Method", { exact: true }), "UPI");
       await d.type(dlg.getByLabel("Transaction / approval reference", { exact: true }), "DEMO-UPI-0001");
       await d.click(dlg.getByRole("button", { name: /Save payment/ }));

@@ -10,14 +10,19 @@ import { useToast } from "@/components/crm/Toast";
 import { DocLink } from "@/components/member/DocLink";
 import { ErrorText, useCan, useMaster } from "@/components/providers";
 import { Alert, Button, Card, Dialog, Empty, Field, Input, PrefixInput, Select, Textarea } from "@/components/ui";
-import { api, type Page } from "@/lib/api";
+import { ApiError, api, type Page } from "@/lib/api";
 import { addMoney, daysFromToday, formatDate, formatMoney, formatRelativeDays, humanize, subMoney, todayIso } from "@/lib/format";
 import { SearchSelect } from "@/components/crm/SearchSelect";
 import type { Member, Payment, Reservation } from "@/lib/types";
 import { DateField } from "@/components/DateField";
 
 type Schedule = { id: string; emi_amount: string; emi_count: number; generation_warning: string | null; instalments: { id: string; number: number; due_date: string; amount_due: string; amount_paid: string; status: string; version: number }[] } | null;
-type AsfYear = { membership_year: number; status: string; receipt_numbers: string[]; charge: { id: string; base_amount: string; gst_amount: string; gst_rate: string; total_amount: string; currency: string; reason: string; raised_on: string } | null };
+type AsfYear = {
+  membership_year: number; status: string; display_status: string; amount_paid: string; balance: string; balance_base: string; credit: string; receipt_numbers: string[];
+  charge: { id: string; base_amount: string; gst_amount: string; gst_rate: string; total_amount: string; currency: string; reason: string; raised_on: string } | null;
+};
+/** An ASF payment being recorded: the charge, and what is still owed on it (part payments allowed). */
+type AsfPreset = { type: "ASF"; asf_charge_id: string; base: string; balance: string; gst_rate: string; year: number };
 type Totals = Record<string, Record<string, { base: string; gst: string; total: string }>>;
 type Summary = { totals: { collected: Totals; outstanding: Record<string, Record<string, string>>; overdue: Record<string, Record<string, string>> } };
 type Notice = { id: string; issued_on: string; deadline: string; amount_overdue: string; status: string; document_id: string | null };
@@ -32,18 +37,31 @@ function TypeCell({ code, extra }: { code: string; extra?: string | number | nul
   );
 }
 
-function PaymentDialog({ member, open, onClose, preset }: { member: Member; open: boolean; onClose: () => void; preset?: { type: string; base?: string; asf_charge_id?: string } }) {
+/** GST on one ASF part at the charge's rate; the part that clears the base balance takes the GST still owed. */
+export function asfPartTotal(base: string, p: AsfPreset): { gst: string; total: string } | null {
+  if (!/^\d+(\.\d{1,2})?$/.test(base.trim())) return null;
+  const paise = (s: string) => Math.round(Number(s) * 100);
+  const b = paise(base);
+  const gst = b === paise(p.base) ? paise(p.balance) - b : Math.round((b * Number(p.gst_rate)) / 100);
+  return { gst: (gst / 100).toFixed(2), total: ((b + gst) / 100).toFixed(2) };
+}
+
+function PaymentDialog({ member, open, onClose, preset }: { member: Member; open: boolean; onClose: () => void; preset?: AsfPreset }) {
   const qc = useQueryClient();
   const toast = useToast();
+  const can = useCan();
   const types = useMaster("payment-types");
   const methods = useMaster("payment-methods");
   const [v, setV] = useState({ payment_type_code: preset?.type ?? "MEMBERSHIP_EMI", base_amount: preset?.base ?? "", payment_date: todayIso(), payment_method_id: "", transaction_ref: "", cheque_number: "", bank_name: "", card_last4: "", remarks: "", reservation_id: "" });
+  const [overrideReason, setOverrideReason] = useState("");
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setV({ ...v, [k]: e.target.value });
   const method = methods.data?.find((x) => x.id === v.payment_method_id);
+  const isCash = method?.code === "CASH";
   const save = useMutation({
     mutationFn: () => api.post(`/members/${member.id}/payments`, {
       ...Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x === "" ? null : x])),
       currency: member.currency, asf_charge_id: preset?.asf_charge_id ?? null,
+      cash_override_reason: isCash && overrideReason.trim() ? overrideReason.trim() : null,
     }),
     onSuccess: () => {
       qc.invalidateQueries({ predicate: (q) => String(q.queryKey[1]) === member.id || q.queryKey[0] === "member" });
@@ -52,6 +70,9 @@ function PaymentDialog({ member, open, onClose, preset }: { member: Member; open
     },
   });
   const isAsf = v.payment_type_code === "ASF";
+  const asfPart = isAsf && preset ? asfPartTotal(v.base_amount, preset) : null;
+  const cashLimitHit = save.error instanceof ApiError && save.error.code === "CashLimit";
+  const canOverrideCash = can("payment.cash_override");
   return (
     <Dialog
       open={open}
@@ -61,7 +82,9 @@ function PaymentDialog({ member, open, onClose, preset }: { member: Member; open
       footer={
         <>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={() => save.mutate()} disabled={save.isPending}>{save.isPending ? "Saving…" : "Save payment & generate receipt"}</Button>
+          <Button onClick={() => save.mutate()} disabled={save.isPending || (cashLimitHit && canOverrideCash && overrideReason.trim().length < 5)}>
+            {save.isPending ? "Saving…" : cashLimitHit && canOverrideCash ? "Override and save" : "Save payment & generate receipt"}
+          </Button>
         </>
       }
     >
@@ -71,8 +94,17 @@ function PaymentDialog({ member, open, onClose, preset }: { member: Member; open
             {types.data?.map((t) => <option key={t.id} value={String(t.code)}>{t.name}</option>)}
           </Select>
         </Field>
-        <Field label={isAsf ? "Base amount (GST added automatically)" : "Amount"} htmlFor="pa" tag={isAsf ? <span className="rounded-sm bg-primary-subtle px-1.5 text-xs font-medium uppercase text-primary">auto</span> : undefined}>
-          <PrefixInput prefix={member.currency === "INR" ? "₹" : member.currency} id="pa" inputMode="decimal" className="text-right" value={v.base_amount} onChange={set("base_amount")} readOnly={isAsf} />
+        <Field
+          label={isAsf ? "Base amount (GST added automatically)" : "Amount"}
+          htmlFor="pa"
+          hint={isAsf && preset ? (
+            <span data-testid="asf-part-preview">
+              {asfPart ? <>GST {formatMoney(asfPart.gst, member.currency)} · total {formatMoney(asfPart.total, member.currency)}. </> : null}
+              Base still owed {formatMoney(preset.base, member.currency)} ({formatMoney(preset.balance, member.currency)} with GST); a smaller amount is a part payment.
+            </span>
+          ) : undefined}
+        >
+          <PrefixInput prefix={member.currency === "INR" ? "₹" : member.currency} id="pa" inputMode="decimal" className="text-right" value={v.base_amount} onChange={set("base_amount")} />
         </Field>
         <Field label="Payment date" htmlFor="pd"><DateField id="pd" value={v.payment_date} onChange={(d) => setV({ ...v, payment_date: d })} /></Field>
         <Field label="Method" htmlFor="pm">
@@ -92,6 +124,16 @@ function PaymentDialog({ member, open, onClose, preset }: { member: Member; open
           </Field>
         )}
         <Field label="Remarks" htmlFor="prm" className="md:col-span-2"><Textarea id="prm" rows={2} value={v.remarks} onChange={set("remarks")} /></Field>
+        {isCash && !cashLimitHit && (
+          <Alert kind="info" className="md:col-span-2">
+            Cash of ₹2,00,000 or more from one member in one payment, or in total on one day, is not accepted (Income Tax Act section 269ST).
+          </Alert>
+        )}
+        {cashLimitHit && canOverrideCash && (
+          <Field label="Reason for accepting this cash (administrator override)" htmlFor="pco" className="md:col-span-2" required hint="At least 5 characters. The override and reason are recorded in the activity log.">
+            <Textarea id="pco" rows={2} value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} />
+          </Field>
+        )}
       </div>
       <div className="mt-4"><ErrorText error={save.error} /></div>
     </Dialog>
@@ -213,7 +255,7 @@ export function FinanceTab({ member: m }: { member: Member }) {
   const asf = useQuery({ queryKey: ["asf", m.id], queryFn: () => api.get<AsfYear[]>(`/members/${m.id}/asf`) });
   const summary = useQuery({ queryKey: ["fin-summary", m.id], queryFn: () => api.get<Summary>(`/members/${m.id}/finance-summary`) });
   const notices = useQuery({ queryKey: ["notices", m.id], queryFn: () => api.get<Notice[]>(`/members/${m.id}/default-notices`) });
-  const [payOpen, setPayOpen] = useState<null | { type: string; base?: string; asf_charge_id?: string }>(null);
+  const [payOpen, setPayOpen] = useState<null | { type: "MEMBERSHIP_EMI" } | AsfPreset>(null);
   const [correct, setCorrect] = useState<Payment | null>(null);
   const [confirmNotice, setConfirmNotice] = useState(false);
   const [confirmTerminate, setConfirmTerminate] = useState(false);
@@ -298,23 +340,38 @@ export function FinanceTab({ member: m }: { member: Member }) {
           )}
         </Card>
 
-        <Card title="ASF by membership year" description="One flat fee per membership year, raised at the first booking that uses that year’s nights, plus GST.">
+        <Card title="ASF by membership year" description="One flat fee per membership year, raised at the first booking that uses that year’s nights, plus GST. It can be paid in parts; the booking is confirmed once the year’s ASF is paid in full.">
           {!asf.data ? <TableSkeleton rows={4} cols={4} /> : (
             <>
               <Table caption="ASF by membership year">
-                <THead><tr><Th>Year</Th><Th>Status</Th><Th align="right">Base</Th><Th align="right">GST</Th><Th align="right">Total</Th><Th>Receipts</Th><Th><span className="sr-only">Action</span></Th></tr></THead>
-                <tbody>{(showAllAsf ? asf.data : asfVisible).map((y) => (
-                  <Tr key={y.membership_year} tone={y.status === "RAISED" ? "warning" : undefined}>
-                    <Td className="font-medium tabular-nums">{y.membership_year}</Td><Td><StatusBadge status={y.status} /></Td>
-                    <Td align="right">{y.charge ? <Money value={y.charge.base_amount} currency={y.charge.currency} /> : "—"}</Td>
-                    <Td align="right">{y.charge ? <span className="whitespace-nowrap text-fg-muted"><Money value={y.charge.gst_amount} currency={y.charge.currency} /> <span className="text-xs">@ {Number(y.charge.gst_rate)}%</span></span> : "—"}</Td>
-                    <Td align="right">{y.charge ? <Money value={y.charge.total_amount} currency={y.charge.currency} strong /> : "—"}</Td>
-                    <Td><Mono className="whitespace-nowrap text-sm">{y.receipt_numbers.join(", ")}</Mono></Td>
-                    <Td align="right">{y.status === "RAISED" && can("payment.create") && y.charge && (
-                      <Button size="sm" onClick={() => setPayOpen({ type: "ASF", base: y.charge!.base_amount, asf_charge_id: y.charge!.id })}>Pay ASF {y.membership_year}</Button>
-                    )}</Td>
-                  </Tr>
-                ))}</tbody>
+                <THead><tr><Th>Year</Th><Th>Status</Th><Th align="right">ASF + GST</Th><Th align="right">Paid</Th><Th align="right">Balance</Th><Th>Receipts</Th><Th><span className="sr-only">Action</span></Th></tr></THead>
+                <tbody>{(showAllAsf ? asf.data : asfVisible).map((y) => {
+                  const c = y.charge;
+                  return (
+                    <Tr key={y.membership_year} tone={y.status === "RAISED" ? "warning" : undefined}>
+                      <Td className="font-medium tabular-nums">{y.membership_year}</Td>
+                      <Td><StatusBadge status={y.display_status} /></Td>
+                      <Td align="right">{c ? (
+                        <span className="flex flex-col items-end leading-tight">
+                          <Money value={c.total_amount} currency={c.currency} strong />
+                          <span className="whitespace-nowrap text-xs text-fg-muted"><Money value={c.base_amount} currency={c.currency} /> + GST <Money value={c.gst_amount} currency={c.currency} /> @ {Number(c.gst_rate)}%</span>
+                        </span>
+                      ) : "—"}</Td>
+                      <Td align="right">{c ? <Money value={y.amount_paid} currency={c.currency} /> : "—"}</Td>
+                      <Td align="right">{!c ? "—" : y.status === "WITHDRAWN" ? (
+                        Number(y.credit) > 0
+                          ? <span className="text-sm text-fg-muted">Credit <Money value={y.credit} currency={c.currency} strong className="text-fg" /> kept for this year’s ASF</span>
+                          : <span className="text-sm text-fg-muted">Withdrawn</span>
+                      ) : <Money value={y.balance} currency={c.currency} strong={Number(y.balance) > 0} />}</Td>
+                      <Td><Mono className="whitespace-nowrap text-sm">{y.receipt_numbers.join(", ")}</Mono></Td>
+                      <Td align="right">{y.status === "RAISED" && can("payment.create") && c && (
+                        <Button size="sm" onClick={() => setPayOpen({ type: "ASF", asf_charge_id: c.id, base: y.balance_base, balance: y.balance, gst_rate: c.gst_rate, year: y.membership_year })}>
+                          Pay ASF {y.membership_year}
+                        </Button>
+                      )}</Td>
+                    </Tr>
+                  );
+                })}</tbody>
               </Table>
               {asf.data.length > asfVisible.length && (
                 <Button variant="link" size="sm" className="mt-2" onClick={() => setShowAllAsf(!showAllAsf)}>

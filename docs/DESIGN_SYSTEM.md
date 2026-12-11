@@ -64,13 +64,15 @@ and `*-favicon.ico`. The icons are provisional. The backend embeds copies of the
 | Where | What | Size |
 |---|---|---|
 | Login | Both full logos at equal visual weight on a white panel, with a thin accent rule between them. Stacked above the card on phones | 240px wide (desktop), 140px (phone) |
-| Sidebar, expanded | Default brand's full logo on the white sidebar, "CRM" in small caps beneath | 120px wide (the brand minimum) |
-| Sidebar collapsed, mobile top bar | Default brand's icon | 32px / 28px |
+| Sidebar, expanded | Both full logos stacked (Club8 above K8) with a thin accent rule between them, "CRM" in small caps beneath (D-BRAND-2) | 120px wide each (the brand minimum) |
+| Sidebar collapsed, mobile top bar | Both brands' icons (stacked when collapsed, side by side on phones) | 28px / 24px |
+| Account steps (change password, set up 2FA) | Both full logos side by side | 150px wide each |
 | Browser tab | Favicon `.ico`, 16/32px PNG, 180px apple-touch-icon. Titles "Page · Club8 CRM" (or "K8 CRM") | — |
 | Member header | Record's brand chip (icon + name) next to the membership number | icon 24px |
 | Members list | Brand column (chip), filterable by brand | icon 20px |
 | Member application | Selected brand's icon and name under the brand selector | icon 20px |
-| Empty states, 404, error page | Default brand's icon, muted (40–50% opacity) | 28–48px |
+| Empty states | Default brand's icon, muted (40% opacity) | 28px |
+| 404, error page | Both brands' icons, muted (50% opacity) | 48px |
 | `/styleguide` | Brand section: both logos, icon sets, swatches with contrast, the clear-space box, do/don't | — |
 | PDFs | The **record's** company logo top left (45 mm), legal entity and address top right, headings in its primary colour, a thin rule in its accent | 45 mm (about 480 dpi for Club8, 500 dpi for K8) |
 

@@ -153,6 +153,14 @@ export function kavyaDates(today = istToday()) {
 export async function seedKavya(): Promise<Shared> {
   const dates = kavyaDates();
   const kavya = await createMember({ name: "Kavya Demo", mobile: "9000000101" });
+  // an EMI member books once at least 50% of the price is paid (D-BOOK-1): four EMIs paid ahead make it 53%
+  const fin = await apiAs("demo.finance");
+  await fin.call("POST", `/members/${kavya.id}/schedule`, {});
+  await fin.call("POST", `/members/${kavya.id}/payments`, {
+    payment_type_code: "MEMBERSHIP_EMI", base_amount: "80000.00", payment_date: istToday(),
+    payment_method_id: (await fin.master("payment-methods", "UPI")).id, transaction_ref: "DEMO-UPI-0101",
+  });
+  await fin.dispose();
   // the clip's numbers depend on the season calendar: check them before recording anything
   const qa = await quote(kavya.id, dates.stayA);
   const qb = await quote(kavya.id, dates.stayB);

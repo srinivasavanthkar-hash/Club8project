@@ -135,6 +135,7 @@ async def get_reservation(
                 "total": str(c.total_amount),
                 "base": str(c.base_amount),
                 "gst": str(c.gst_amount),
+                "amount_paid": str(c.amount_paid),
                 "status": c.status,
                 "currency": c.currency,
                 "withdrawn_on": c.withdrawn_on.isoformat() if c.withdrawn_on else None,

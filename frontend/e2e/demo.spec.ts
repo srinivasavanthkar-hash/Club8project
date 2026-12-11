@@ -122,7 +122,7 @@ test("Section 14 demo: lead → member → finance → reservation → correspon
   await expect(page.getByRole("cell", { name: "10", exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "Record payment" }).click();
   const dlg = page.getByRole("dialog", { name: "Record payment" });
-  await dlg.getByLabel("Amount", { exact: true }).fill("20000");
+  await dlg.getByLabel("Amount", { exact: true }).fill("80000"); // four EMIs ahead: 1,35,000 of 2,55,000 paid (53%), so an EMI member may book (D-BOOK-1)
   await dlg.getByLabel("Method", { exact: true }).selectOption({ label: "UPI" });
   await dlg.getByLabel("Transaction / approval reference", { exact: true }).fill(`E2E-UPI-${tag}`);
   await dlg.getByRole("button", { name: /Save payment/ }).click();

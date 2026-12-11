@@ -10,6 +10,8 @@ settings). The defaults below are seed values only.
 | `booking.min_working_days` | 7 | Earliest check-in = request date + N working days (warning) |
 | `booking.max_months` | 12 | Latest check-in = request date + N months (warning) |
 | `booking.weekend_days` | `[6]` | Non-working weekdays (Mon = 0 … Sun = 6) |
+| `booking.block_if_overdue` | `true` | No booking (request, reschedule, approval, confirmation) while an EMI is overdue or a default notice is open (Club8, 10-12-2026) |
+| `booking.emi_min_paid_percent` | 50 | An EMI member books only once this % of the price (price + admin fees) is paid; 0 turns the rule off (Club8, 10-12-2026) |
 | `reservation.max_reschedules` | 2 | Reschedules allowed without `reservation.override` |
 | `entitlement.save_years` | 2 | Years unused nights can be carried forward |
 | `entitlement.borrow_years` | 2 | Future years that can be borrowed from |
@@ -20,6 +22,7 @@ settings). The defaults below are seed values only.
 | `asf.withdraw_unpaid_on_cancel` | `true` | Withdraw an unpaid ASF when its only booking is cancelled or declined (D-33); paid ASF is never touched |
 | `finance.default_notice_days` | 14 | Default-notice payment window |
 | `finance.emi_due_day` | 1 | Day of month EMIs fall due (when no instalment start date is given) |
+| `finance.cash_limit_inr` | `"200000"` | Cash of this amount or more from one member in one payment or in total on one day is refused (Income Tax Act s.269ST); ADMIN override with a reason (`payment.cash_override`) |
 | `member.require_signed_agreement` | `true` | Signed agreement upload required before approval |
 | `member.min_kyc_ids_per_applicant` | 1 | KYC IDs required per applicant |
 | `member.min_applicant_age` | 18 | Minimum applicant age |
@@ -70,13 +73,15 @@ settings). The defaults below are seed values only.
 | Totals by payment type and currency; currencies never summed together | `totals_by_type_and_currency` | — | `test_totals_never_mix_currencies` |
 | Receipt PDF per payment (legal name, brand, GST breakdown); gap-free numbering | `letters.generate("RECEIPT")`, `sequences.receipt_number` | `letter_templates`, `companies.receipt_prefix` | demo |
 | Corrections only via reversal/adjustment or versioned metadata edit with reason (`payment.correct`) | `correct_payment`, `edit_payment_metadata` | — | `test_emi_payments_partial_overpay_and_reversal` |
-| Cash disabled by default; card numbers never stored (last 4 only) | seed + `PaymentIn` validator + DB check | `payment_methods.is_active` | `test_cash_disabled_and_card_number_never_stored` |
+| Cash accepted (Club8, 10-12-2026); cash of ₹2,00,000 or more from one member in one payment or on one day refused (s.269ST), ADMIN-only override with a reason, logged `CASH_LIMIT_OVERRIDE` (D-CASH-1); card numbers never stored (last 4 only) | `_cash_limit_check`, `domain.cash_limit_problem`; `PaymentIn` validator + DB check | `finance.cash_limit_inr`, `payment.cash_override` | `test_cash_limit_single_payment_and_day_total`, `test_cash_limit_and_admin_override`, `test_cash_accepted_and_card_number_never_stored` |
+| **ASF in parts** (D-14 revised): any amount up to the balance; GST at the charge's rate on each part, the clearing part takes the GST still owed; overpayment refused; status shows paid and balance | `domain.asf_part_payment`, `asf_status` | — | `test_asf_parts_add_up_to_the_charge`, `test_asf_parts_property`, `test_asf_part_payments_gate_confirmation_and_add_up` |
 
 ## Reservations (Section 7)
 | Rule | Implementation | Config | Tests |
 |---|---|---|---|
 | Status machine with full history (from, to, user, time, reason, override flag) | `reservation_sm`, `reservation_status_history` | `status_definitions` | `test_member_and_reservation_transitions` |
-| `CONFIRMED` needs a confirmation number **and** every linked ASF paid; `reservation.override` + reason bypasses the ASF gate | `confirmation_blockers` | — | demo, `test_confirmation_override_by_permission` |
+| `CONFIRMED` needs a confirmation number **and** every linked ASF (with GST) fully paid, the message showing each year's balance; `reservation.override` + reason bypasses the ASF gate | `confirmation_blockers` | — | demo, `test_confirmation_override_by_permission`, `test_asf_part_payments_gate_confirmation_and_add_up` |
+| No booking while an EMI is overdue or a default notice is open; an EMI member books only from 50% of the price paid. Shown on the quote, enforced on request, reschedule, approval and confirmation (D-BOOK-1) | `finance.booking_blockers`, `domain.booking_payment_blockers` | `booking.block_if_overdue`, `booking.emi_min_paid_percent` | `test_booking_blocked_*`, `test_emi_member_books_only_from_half_paid_and_nothing_overdue` |
 | `DECLINED`/`CANCELLED` need a reason from master data + free text | `change_status` | `reasons (kind DECLINE/CANCEL)` | `test_decline_releases_hold`, `test_cancellation_tiers_need_written_request` |
 | Booking window 7 working days … 12 months → warning + override reason | `booking_window_warnings` | `booking.*`, `holiday_calendar` | `test_booking_window`, `test_booking_window_and_occupancy_overrides` |
 | Occupancy per unit type (children ≥ age limit count as adults) → upgrade unit or `UPGRADE_CHARGE` | `check_occupancy` | `unit_types` | `test_occupancy` |
@@ -84,7 +89,7 @@ settings). The defaults below are seed values only.
 | Reschedule keeps every date version; max 2 without override | `reschedule`, `check_reschedule_limit` | `reservation.max_reschedules` | `test_reschedule_adjusts_existing_deduction_and_limit` |
 | Cancelling a confirmed booking needs a written request; credit tiers > 30 / 15–30 / < 15 days | `cancellation_credit` | `cancellation_tiers` | `test_cancellation_tiers_and_boundaries`, `test_cancellation_tiers_need_written_request` |
 | Notice counts from the day the written request was received; a changed date needs a reason, never future or before confirmation (D-32) | `cancellation.terms` | — | `test_notice_counts_from_the_written_request`, `test_uploaded_letter_counts_from_its_upload_day`, `test_request_before_confirmation_counts_from_the_confirmation` |
-| Unpaid ASF withdrawn on cancel/decline unless another live booking uses the year; paid ASF untouched; raised again by the next booking (D-33) | `withdraw_unpaid_asf`, `raise_asf_for_booking` | `asf.withdraw_unpaid_on_cancel` | `test_unpaid_asf_withdrawn_on_decline_and_raised_again`, `test_asf_kept_while_another_booking_uses_the_year`, `test_paid_asf_is_never_withdrawn`, `test_setting_off_keeps_unpaid_asf` |
+| Unpaid ASF withdrawn on cancel/decline unless another live booking uses the year; paid ASF untouched; raised again by the next booking (D-33). A **part-paid** ASF: the unpaid balance is withdrawn and the paid part kept as a credit against that year's ASF, applied when it is raised again (D-ASF-2) | `withdraw_unpaid_asf`, `raise_asf_for_booking` | `asf.withdraw_unpaid_on_cancel` | `test_unpaid_asf_withdrawn_on_decline_and_raised_again`, `test_asf_kept_while_another_booking_uses_the_year`, `test_paid_asf_is_never_withdrawn`, `test_setting_off_keeps_unpaid_asf`, `test_part_paid_asf_on_cancellation_keeps_a_credit` |
 | Confirmed cancellation: letter generated, voucher marked cancelled, nothing sent (D-34) | `cancellation.generate_letter`, `void_vouchers` | `letter_templates` | `test_notice_counts_from_the_written_request`, e2e `cancellation.spec.ts` |
 | Nights beyond entitlement → paid `ADDITIONAL_NIGHTS` (not deducted) | `plan_consumption.shortfall` | — | `test_insufficient_entitlement_needs_paid_nights` |
 | Season derived from the season calendar (overridable) | `derive_season` | `season_calendar`, `seasons.priority` | `test_stay_and_season` |
@@ -93,7 +98,7 @@ settings). The defaults below are seed values only.
 | Rule | Implementation | Config | Tests |
 |---|---|---|---|
 | Ledger per member per membership year, seeded with nights/year at approval; joining-offer bonus nights as `BONUS` | `seed_member` | — | `test_joining_offer_bonus_nights` |
-| Deduction matrix: booked category × season × unit vs purchased → multiplier; most specific rule wins; 1:1 default when the booking matches the purchase; the calculation is shown before submitting | `calculate_deduction`; `/reservations/quote` | `deduction_matrix` | `test_matrix_*` |
+| Night rules (Club8 v3, 10-12-2026): nights used = Σ over the nights of (category rate × room-type rate + season extra), each night in **its own season**, the stay's total rounded up to the half night; the table holds every bought × booked cell (18 × 18), most specific rule wins, 1:1 when the booking matches the purchase; loaded from Excel in Admin (D-NIGHT-1); the calculation is shown before submitting | `calculate_stay_deduction`, `night_seasons`; `admin/night_rules.py`; `/reservations/quote` | `deduction_matrix` | `test_confirmed_examples` (14 confirmed examples), `test_thirds_add_up_exactly`, `test_each_night_is_priced_in_its_own_season`, `test_parse_*`, `test_night_rules_import_checks_then_loads`, `test_matrix_*` |
 | Hold at `REQUESTED`, deduct at `APPROVED`, release on decline, tier credits on cancel | `hold`, `convert_hold_to_deduction`, `release`, `cancel_with_tiers` | — | demo, `test_decline_releases_hold` |
 | **One active deduction per reservation**: idempotency keys (unique) + partial unique index + row locks (`FOR UPDATE` on the member's buckets) | `entitlement/service.py`, `uq_active_deduction` | — | demo (approve twice), `test_concurrent_bookings_cannot_double_spend` |
 | Reschedule adjusts the existing deduction by the difference | `adjustment_entries`, `reschedule_adjust` | — | `test_reschedule_adjusts_existing_deduction_by_difference` |

@@ -161,7 +161,7 @@ async def test_asf_rate_cap_warning_and_override(api):
     assert r.status_code == 201 and r.json()["_warnings"]
 
 
-async def test_cash_disabled_and_card_number_never_stored(api):
+async def test_cash_accepted_and_card_number_never_stored(api):
     m = await active_member(api)
     await api.login("demo.finance")
     cash = next(
@@ -169,6 +169,7 @@ async def test_cash_disabled_and_card_number_never_stored(api):
         for x in ok(await api.get("/api/v1/admin/master/payment-methods", params={"include_inactive": True}))
         if x["code"] == "CASH"
     )
+    assert cash["is_active"] and cash["name"] == "Cash"  # accepted again (Club8, 10-12-2026)
     r = await api.post(
         f"/api/v1/members/{m['id']}/payments",
         json={
@@ -178,7 +179,7 @@ async def test_cash_disabled_and_card_number_never_stored(api):
             "payment_method_id": cash["id"],
         },
     )
-    assert r.status_code == 422 and r.json()["code"] == "PaymentMethod"
+    assert r.status_code == 201  # no reference needed for cash; the s.269ST limit is in test_club8_rules.py
     card = await master(api, "payment-methods", "CARD")
     r = await api.post(
         f"/api/v1/members/{m['id']}/payments",

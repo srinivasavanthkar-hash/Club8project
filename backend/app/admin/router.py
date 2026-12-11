@@ -1,8 +1,8 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
 
-from fastapi import APIRouter, Body, Depends, Header, Query
+from fastapi import APIRouter, Body, Depends, File, Form, Header, Query, UploadFile
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 
@@ -91,6 +91,21 @@ async def create_master(
     _guard(slug, user, write=True)
     obj, warnings = await service.create_item(session, slug, payload, user, x_override_reason)
     return {**service.to_dict(obj), "_warnings": warnings}
+
+
+@router.post("/night-rules/import")
+async def import_night_rules(
+    session: SessionDep,
+    file: UploadFile = File(...),
+    effective_from: date = Form(...),
+    dry_run: bool = Form(True),
+    user: User = Depends(require_permission("admin.rates")),
+) -> dict[str, Any]:
+    """Check (dry run, the default) or load Club8's full night-rules table from Excel (docs/USER_GUIDE.md)."""
+    from app.admin import night_rules
+
+    raw = await file.read(night_rules.MAX_FILE_BYTES + 1)
+    return await night_rules.import_table(session, raw, effective_from, dry_run=dry_run, user=user)
 
 
 @router.patch("/master/{slug}/{item_id}")

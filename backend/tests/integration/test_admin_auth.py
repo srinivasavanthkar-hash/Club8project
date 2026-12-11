@@ -109,7 +109,7 @@ async def test_master_data_crud_and_permissions(api):
         for x in ok(await api.get("/api/v1/admin/master/payment-methods", params={"include_inactive": True}))
         if x["code"] == "CASH"
     )
-    assert cash["is_active"] is False
+    assert cash["is_active"] is True  # accepted again (Club8, 10-12-2026); s.269ST limit in test_club8_rules.py
     ok(
         await api.post(
             "/api/v1/admin/master/tax-rates",

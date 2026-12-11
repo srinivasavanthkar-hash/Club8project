@@ -88,7 +88,9 @@ async def _purchased(session: AsyncSession, member: Member) -> tuple[str, str, s
     return cat.code, sea.code, ut.code
 
 
-async def _season(session: AsyncSession, destination_id: uuid.UUID, check_in: date, check_out: date) -> str | None:
+async def _season_periods(
+    session: AsyncSession, destination_id: uuid.UUID, check_in: date, check_out: date
+) -> list[domain.SeasonPeriod]:
     rows = (
         await session.execute(
             select(SeasonCalendar, Season)
@@ -101,8 +103,7 @@ async def _season(session: AsyncSession, destination_id: uuid.UUID, check_in: da
             .order_by(SeasonCalendar.destination_id.is_(None), Season.priority)
         )
     ).all()
-    periods = [domain.SeasonPeriod(s.code, c.start_date, c.end_date) for c, s in rows]
-    return domain.derive_season(check_in, check_out, periods)
+    return [domain.SeasonPeriod(s.code, c.start_date, c.end_date) for c, s in rows]
 
 
 async def _matrix(session: AsyncSession, on: date) -> list[ent.MatrixRule]:
@@ -157,21 +158,31 @@ async def quote(
     ut = await get_or_404(session, UnitType, data.unit_type_id, label="Unit type")
     assert cat is not None
     stay = domain.stay_nights(data.check_in, data.check_out)
-    derived = await _season(session, data.destination_id, data.check_in, data.check_out)
+    periods = await _season_periods(session, data.destination_id, data.check_in, data.check_out)
+    derived = domain.derive_season(data.check_in, data.check_out, periods)
     season = data.season_override_code or derived
+    # Club8 night rules (10-12-2026): every night is priced in its own season; a manual season covers every night.
+    per_night = (
+        [(d, data.season_override_code) for d, _ in domain.night_seasons(data.check_in, data.check_out, [])]
+        if data.season_override_code
+        else domain.night_seasons(data.check_in, data.check_out, periods)
+    )
+    no_season = [d for d, s in per_night if s is None]
     purchased = await _purchased(session, member)
     booked = (cat.code, season or "?", ut.code)
-    blocking: list[str] = []
+    blocking: list[str] = await fin.booking_blockers(session, member)
     calc = plan = None
     use_year = data.check_in.year
     asf: list[dict[str, Any]] = []
-    if season is None:
-        blocking.append("No season is configured for these dates; choose the season manually")
+    if season is None or no_season:
+        dates = ", ".join(fmt_date(d) for d in no_season[:5]) + ("…" if len(no_season) > 5 else "")
+        blocking.append(f"No season is configured for {dates or 'these dates'}; choose the season manually")
     else:
         try:
-            calc = ent.calculate_deduction(
-                stay,
-                booked,
+            calc = ent.calculate_stay_deduction(
+                [s for _, s in per_night if s is not None],
+                cat.code,
+                ut.code,
                 purchased,
                 await _matrix(session, req_date),
                 (await get_settings_map(session, ["entitlement.deduction_rounding"]))["entitlement.deduction_rounding"],
@@ -357,6 +368,9 @@ async def change_status(
             raise RuleViolation(f"Choose a {expected.lower()} reason", code="ReasonKind")
     if data.to_status in ("APPROVED", "CONFIRMED"):
         _require_member_active(member)
+        gates = await fin.booking_blockers(session, member)
+        if gates:
+            raise RuleViolation(" ".join(gates), code="BookingBlocked", extra={"blockers": gates})
     await ent_service.lock_member_buckets(session, member.id)
 
     if data.to_status == "APPROVED":
@@ -365,7 +379,11 @@ async def change_status(
         deduction = await ent_service.active_deduction(session, r.id)
         if deduction is not None and deduction.state == "HELD":
             raise RuleViolation("Approve the reservation before confirming it", code="NotApproved")
-        blockers = domain.confirmation_blockers(data.confirmation_number, await fin.unpaid_asf_years(session, r.id))
+        blockers = domain.confirmation_blockers(
+            data.confirmation_number,
+            await fin.unpaid_asf_years(session, r.id),
+            await fin.unpaid_asf_balances(session, r.id),
+        )
         missing_conf = not data.confirmation_number or not data.confirmation_number.strip()
         if missing_conf:
             raise RuleViolation("A property confirmation number is required", code="ConfirmationNumber")
